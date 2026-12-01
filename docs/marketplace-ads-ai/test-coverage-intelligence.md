@@ -1,0 +1,125 @@
+# AI Platform Test Coverage Intelligence Engine
+
+**Status:** planned design, not implemented runtime functionality.
+
+## Purpose
+
+The Test Coverage Intelligence Engine measures which parts of the codebase and product behavior are exercised by automated tests. It helps the team find meaningful gaps, prioritize risk, and track whether changes preserve test coverage.
+
+Coverage is evidence about the test suite, not proof that the software is defect-free. A high percentage can still hide weak assertions, unrealistic fixtures, missing failure paths, or tests that repeat the same scenario.
+
+## Repository baseline
+
+The host repository is the `dsh-superagent` research prototype. Its current development contract in `package.json` is:
+
+- `pnpm typecheck`: TypeScript validation.
+- `pnpm test`: Vitest test suite.
+- `pnpm build`: package build.
+- `pnpm check`: runs typecheck, tests, and build in sequence.
+
+Vitest is configured in `vitest.config.ts` to include `tests/**/*.spec.{ts,tsx}`. The repository already contains a substantial test suite covering areas such as the core engine, store, sources, runtime, deployment, policy, tools, views, and panel components.
+
+This document describes the intended coverage intelligence capability. It does not claim that coverage instrumentation, dashboards, thresholds, or automated recommendations currently exist.
+
+## Responsibilities
+
+1. Discover test files and associate them with source modules and features.
+2. Identify source files, exported behaviors, and important branches that are not exercised.
+3. Collect line, function, branch, and statement coverage when supported by the selected coverage provider.
+4. Map domain scenarios to tests, including success, validation failure, permission denial, retries, recovery, concurrency, and boundary cases.
+5. Detect likely redundant tests using overlap and scenario similarity; recommendations must be reviewable and must not delete tests automatically.
+6. Recommend additional test cases with the risk and behavior gap they address.
+7. Prioritize gaps based on impact, change frequency, security relevance, integration criticality, and failure history.
+8. Track coverage and test-scenario changes over time and compare branches or releases.
+9. Produce module-level and platform-level reports with evidence and collection timestamps.
+
+## Coverage dimensions
+
+| Dimension | What it measures | Important limitation |
+| --- | --- | --- |
+| Line | Executed source lines | Execution does not prove the assertion is useful |
+| Function | Functions invoked by tests | A function can be called without testing meaningful outcomes |
+| Branch | Conditional paths taken | Instrumentation may not capture every semantic state |
+| Statement | Executed statements | Does not establish correctness |
+| Feature/scenario | Defined behavior represented by tests | Requires a maintained scenario map and human review |
+| Risk-weighted gap | Untested behavior weighted by potential impact | Weights are prioritization aids, not objective safety guarantees |
+
+## Scenario quality review
+
+The engine should evaluate whether tests verify outcomes, not merely execute code. Review signals include:
+
+- meaningful assertions on observable behavior;
+- both expected and rejected inputs;
+- authorization boundaries and denied actions;
+- error paths, retries, timeouts, and recovery;
+- persistence and consistency after interruptions;
+- idempotency and duplicate-event handling;
+- concurrency and isolation boundaries;
+- tests for data that is missing, stale, contradictory, or malformed;
+- deterministic fixtures and cleanup;
+- isolation from production credentials, live stores, and real customer data.
+
+The engine may flag weak or suspicious tests, but it must explain the evidence and allow a developer to decide. It must not silently rewrite or remove tests.
+
+## Reporting
+
+Each report should include:
+
+- repository revision and branch;
+- collection time and command/provider configuration;
+- totals for statements, branches, functions, and lines where available;
+- covered, uncovered, and not-applicable counts;
+- per-module and per-file details;
+- newly introduced or reduced coverage compared with a selected baseline;
+- important scenarios with no mapped test;
+- redundant-test candidates, clearly marked as suggestions;
+- prioritized recommendations, each tied to a concrete gap;
+- collection errors, excluded files, and instrumentation limitations.
+
+Never report an overall percentage without identifying the measured scope and exclusions. Do not compare percentages produced by materially different provider/configuration versions as though they were equivalent.
+
+## Proposed integration
+
+- **AI Platform Automated Testing Intelligence Engine:** supplies test runs and scenario results.
+- **AI Platform Code Quality Intelligence Engine:** supplies code/module inventory and complexity signals.
+- **AI Platform Dependency Intelligence Engine:** supplies dependency and integration criticality.
+- **AI Platform Change Impact Intelligence Engine:** identifies affected modules after a change.
+- **AI Platform Version Intelligence Engine:** records provider, tool, and baseline versions.
+- **AI Platform Documentation Intelligence Engine:** keeps test maps and reports discoverable.
+- **AI Operations Intelligence Center:** exposes collection health and trends.
+
+## Safe operation and release gates
+
+- Run instrumentation in isolated development or CI environments.
+- Use fictitious or anonymized fixtures; never require production marketplace credentials for coverage collection.
+- Do not execute destructive tests against live stores.
+- A failed or incomplete coverage collection must be reported as incomplete, not converted into a zero or a misleading success.
+- Coverage thresholds may be configured per module and risk tier. A threshold failure can block a release only when the release policy explicitly defines that gate.
+- New critical code paths should have scenario tests or a documented, reviewed reason why they cannot be covered.
+- No automatic deletion, suppression, or weakening of tests.
+- Coverage is one input to release confidence; it does not replace code review, integration tests, security review, or independent audit.
+
+## Delivery sequence
+
+1. Inventory current test and source files and establish an explicit mapping.
+2. Verify the repository's installed Vitest coverage provider and lockfile before adding dependencies.
+3. Add coverage collection with a reproducible command and machine-readable output.
+4. Generate baseline reports and verify exclusions.
+5. Add scenario-to-test mapping and risk-based gap reporting.
+6. Add trend comparison and reviewable recommendations.
+7. Integrate reports into change-impact and release workflows after the standalone reports are reliable.
+
+## Acceptance criteria
+
+- Reports identify the exact revision and coverage configuration.
+- Statement, line, function, and branch metrics are clearly distinguished.
+- Per-file and per-module gaps can be traced to source paths.
+- Missing scenarios are tied to explicit behavior definitions rather than guessed from names alone.
+- Incomplete collection is visibly marked and cannot appear as a passing report.
+- Recommendations are evidence-linked and never mutate the test suite automatically.
+- The implementation's own parsing, aggregation, comparison, and reporting logic has tests.
+- Baseline and current reports can be compared without silently mixing incompatible configurations.
+
+## Current implementation state
+
+This repository change adds the design specification only. No coverage provider has been installed or configured, no test coverage has been measured, and no CI/release gate has been changed. Those implementation steps require inspection of the lockfile, source/test inventory, and available CI environment first.
