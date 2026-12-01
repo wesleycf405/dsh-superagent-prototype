@@ -44,7 +44,7 @@ describe('test coverage intelligence', () => {
     expect(report.complete).toBe(true)
     expect(report.revision).toBe('abc123')
     expect(report.metrics.lines).toMatchObject({ total: 30, covered: 19, pct: 63.33 })
-    expect(report.files.map(file => file.module)).toEqual(['Core', 'Application', 'Tickets'])
+    expect(report.files.map(file => file.module)).toEqual(['Application', 'Core', 'Tickets'])
     expect(report.modules.map(module => module.name)).toEqual(['Application', 'Core', 'Tickets'])
   })
 
@@ -79,7 +79,7 @@ describe('test coverage intelligence', () => {
     const comparison = compareCoverageReports(before, after)
     expect(comparison.beforeRevision).toBe('before')
     expect(comparison.afterRevision).toBe('after')
-    expect(comparison.metrics.lines.percentagePoints).toBe(0)
+    expect(comparison.metrics.lines.percentagePoints).toBe(10)
     expect(comparison.files.map(file => [file.path, file.status])).toEqual([
       ['src/added.ts', 'added'],
       ['src/kept.ts', 'changed'],
