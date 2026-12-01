@@ -144,7 +144,7 @@ function aggregate(files: readonly CoverageFile[]): CoverageMetricSet {
 }
 
 function sameCounts(left: CoverageMetricSet, right: CoverageMetricSet): boolean {
-  return COVERAGE_METRICS.every(name => left[name].total === right[name].total && left[name].covered === right[name].covered)
+  return COVERAGE_METRICS.every(name => left[name].total === right[name].total && left[name].covered === right[name].covered && left[name].skipped === right[name].skipped)
 }
 
 function moduleForPath(path: string, roots: readonly CoverageModuleRoot[]): string | null {
@@ -231,8 +231,11 @@ export function compareCoverageReports(before: CoverageReport, after: CoverageRe
       name,
       oldFile && newFile ? delta(oldFile.metrics[name], newFile.metrics[name]) : null,
     ])) as Record<CoverageMetricName, CoverageMetricDelta | null>
-    const status = !oldFile ? 'added' : !newFile ? 'removed' :
-      COVERAGE_METRICS.some(name => metrics[name]?.percentagePoints !== 0) ? 'changed' : 'unchanged'
+    const countsChanged = oldFile && newFile && COVERAGE_METRICS.some(name =>
+      oldFile.metrics[name].total !== newFile.metrics[name].total ||
+      oldFile.metrics[name].covered !== newFile.metrics[name].covered ||
+      oldFile.metrics[name].skipped !== newFile.metrics[name].skipped)
+    const status = !oldFile ? 'added' : !newFile ? 'removed' : countsChanged ? 'changed' : 'unchanged'
     return { path, status, metrics }
   })
   return {
