@@ -112,6 +112,7 @@ export interface DependencyGraphCounts {
   declaredDirect: number
   resolvedDirect: number
   unresolvedDirect: number
+  unresolvedTransitive: number
   transitiveEdges: number
   resolvedPackages: number
   reachablePackages: number
@@ -308,10 +309,18 @@ function normalizeDate(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : null
 }
 
-function parseStableVersion(value: string): [number, number, number] | null {
-  const match = value.trim().replace(/^v/, '').match(/^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/)
+interface ParsedVersion {
+  core: [number, number, number]
+  prerelease: string[] | null
+}
+
+function parseStableVersion(value: string): ParsedVersion | null {
+  const match = value.trim().replace(/^v/, '').match(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/)
   if (!match) return null
-  return [Number(match[1]), Number(match[2]), Number(match[3])]
+  return {
+    core: [Number(match[1]), Number(match[2]), Number(match[3])],
+    prerelease: match[4] ? match[4].split('.') : null,
+  }
 }
 
 function compareVersions(left: string, right: string): number | null {
@@ -319,7 +328,23 @@ function compareVersions(left: string, right: string): number | null {
   const b = parseStableVersion(right)
   if (!a || !b) return null
   for (let index = 0; index < 3; index += 1) {
-    if (a[index] !== b[index]) return a[index]! < b[index]! ? -1 : 1
+    if (a.core[index] !== b.core[index]) return a.core[index]! < b.core[index]! ? -1 : 1
+  }
+  if (a.prerelease === null && b.prerelease === null) return 0
+  if (a.prerelease === null) return 1
+  if (b.prerelease === null) return -1
+  const length = Math.max(a.prerelease.length, b.prerelease.length)
+  for (let index = 0; index < length; index += 1) {
+    const leftPart = a.prerelease[index]
+    const rightPart = b.prerelease[index]
+    if (leftPart === undefined) return -1
+    if (rightPart === undefined) return 1
+    if (leftPart === rightPart) continue
+    const leftNumeric = /^\d+$/.test(leftPart)
+    const rightNumeric = /^\d+$/.test(rightPart)
+    if (leftNumeric && rightNumeric) return Number(leftPart) < Number(rightPart) ? -1 : 1
+    if (leftNumeric !== rightNumeric) return leftNumeric ? -1 : 1
+    return leftPart < rightPart ? -1 : 1
   }
   return 0
 }
@@ -607,10 +632,13 @@ export function analyzeDependencyGraph(
   }
 
   const now = normalizeDate(options.now ?? options.generatedAt ?? input.generatedAt ?? new Date().toISOString())
-  const freshnessMs = (options.evidenceFreshnessDays ?? 30) * 24 * 60 * 60 * 1000
+  const freshnessDays = options.evidenceFreshnessDays ?? 30
+  if (!Number.isFinite(freshnessDays) || freshnessDays < 0) {
+    diagnostics.push('Registry evidence freshness must be a non-negative number of days')
+  }
+  const freshnessMs = Math.max(0, freshnessDays) * 24 * 60 * 60 * 1000
   let freshEvidence = 0
   let staleEvidence = 0
-  const evidenceByName = new Map((input.registryEvidence ?? []).map(evidence => [evidence.name, evidence]))
   for (const evidence of input.registryEvidence ?? []) {
     const checkedAt = normalizeDate(evidence.checkedAt)
     if (!validString(evidence.name) || !validString(evidence.source) || checkedAt === null) {
@@ -715,11 +743,13 @@ export function analyzeDependencyGraph(
     const versions = new Set(group.map(pkg => pkg.version))
     return sum + Math.max(0, versions.size - 1)
   }, 0)
-  const unresolvedDirect = roots.filter(edge => !edge.resolved && edge.section !== 'peerDependencies').length
+  const unresolvedDirect = roots.filter(edge => !edge.resolved && edge.section !== 'peerDependencies' && !edge.optional).length
+  const unresolvedTransitive = transitive.filter(edge => !edge.resolved && !edge.optional).length
   const counts: DependencyGraphCounts = {
     declaredDirect: input.declarations.length,
     resolvedDirect: roots.filter(edge => edge.resolved).length,
     unresolvedDirect,
+    unresolvedTransitive,
     transitiveEdges: transitive.length,
     resolvedPackages: nodes.length,
     reachablePackages: reachable.size,
@@ -731,7 +761,7 @@ export function analyzeDependencyGraph(
     root: input.root,
     ...(options.revision ? { revision: options.revision } : {}),
     generatedAt: options.generatedAt ?? input.generatedAt ?? new Date().toISOString(),
-    complete: diagnostics.length === 0 && unresolvedDirect === 0,
+    complete: diagnostics.length === 0 && unresolvedDirect === 0 && unresolvedTransitive === 0,
     counts,
     packages: nodes,
     edges,
