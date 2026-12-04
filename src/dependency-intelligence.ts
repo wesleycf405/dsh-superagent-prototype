@@ -586,7 +586,7 @@ export function analyzeDependencyGraph(
   }
 
   for (const edge of edges) {
-    if (!edge.resolved && !(edge.fromId === 'root' && edge.section === 'peerDependencies')) {
+    if (!edge.resolved && !edge.optional && !(edge.fromId === 'root' && edge.section === 'peerDependencies')) {
       addFinding(findings, {
         packageName: edge.packageName,
         severity: 'high',
