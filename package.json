@@ -48,8 +48,9 @@
     "build": "tsdown",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "pnpm typecheck && pnpm test:coverage && pnpm build",
-    "test:coverage": "node scripts/run-tests-with-intelligence.mjs"
+    "check": "pnpm typecheck && pnpm test:coverage && pnpm code-quality && pnpm build",
+    "test:coverage": "node scripts/run-tests-with-intelligence.mjs",
+    "code-quality": "node scripts/analyze-code-quality.mjs"
   },
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
