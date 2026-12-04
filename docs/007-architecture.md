@@ -293,6 +293,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `src/index.ts` | The main plugin entry: reads the machine settings, starts the Runtime, and gives it the restart that a save of a Source's account uses |
 | `src/test-coverage.ts` | Pure analysis of Istanbul-compatible coverage summaries: validates reports, aggregates line/statement/function/branch metrics, maps files to declared modules, compares revisions and finds missing test-scenario links |
 | `src/test-intelligence.ts` | Pure analysis of Vitest JSON test-run reports: validates counts and statuses, summarizes suites and failures, compares revisions, and detects potentially flaky tests across complete runs |
+| `src/code-quality.ts` | TypeScript AST-based code quality analysis: calculates file/function metrics, reports complexity and maintainability signals, detects safety/cleanup concerns and possible repeated blocks, and aggregates findings by module |
 | `src/deployment.ts` | The plugin `Config` and `Machine`; `resolveDeployment` and `resolveFeishuBot` read the repository and the accounts from the Source settings, each CLI run as Executor shells run it; `SETUP_FIELDS` lists the Source fields setup reads. The code names no person, account or organization |
 | `src/setup.ts` | Setup problems: `SetupError`, with a code, the place that fixes it and the English text the log, the main Session and the panel share |
 | `src/policy.ts` | The Policy: the settings schemas by block, the Policy version, the gate and Mandate revalidation |
@@ -422,6 +423,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `tests/cache.spec.ts` | `TextCache` |
 | `tests/test-coverage.spec.ts` | Coverage summary validation, aggregation, module mapping, revision comparison and scenario-gap detection |
 | `tests/test-intelligence.spec.ts` | Vitest JSON report parsing, suite/test summaries, incomplete report diagnostics, regression comparison and potential flakiness detection |
+| `tests/code-quality.spec.ts` | AST metrics, complexity and nesting, unsafe/suppressed code markers, size thresholds, possible duplicate blocks, syntax findings, deterministic output and invalid input checks |
 | `tests/queue.spec.ts` | The Runtime's work through the effect queue, and what earlier versions stored |
 | `tests/followups.spec.ts` | A person's follow-up on a Ticket's Thread: its notice to the main Session, the tools that act on it, what a burst costs; a worker's hand-back and context follow, and the main Session's note |
 | `tests/health.spec.ts` | One health entry per part, each cleared by its own next success |
