@@ -524,6 +524,7 @@ export function analyzeDependencyGraph(
         packageName: dependency.name,
         specifier: dependency.specifier,
         kind: 'transitive',
+        section: dependency.section ?? 'dependencies',
         optional: dependency.optional ?? false,
         resolved: targetId !== null,
       })
