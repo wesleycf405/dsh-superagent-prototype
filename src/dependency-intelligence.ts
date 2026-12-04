@@ -212,8 +212,17 @@ export function buildDependencyAnalysisInput(
   const rootMaps = new Map<DependencySection, Record<string, unknown> | null>(
     SECTIONS.map(section => [section, asRecord(root[section])]),
   )
-  const rootReference = (name: string, section: DependencySection): Record<string, unknown> | null =>
-    asRecord(rootMaps.get(section)?.[name])
+  const rootReference = (name: string, section: DependencySection): Record<string, unknown> | null => {
+    const preferred = asRecord(rootMaps.get(section)?.[name])
+    if (preferred) return preferred
+    // pnpm may expose a peer provider under dependencies/devDependencies rather than a peer map.
+    for (const fallback of SECTIONS) {
+      if (fallback === section) continue
+      const candidate = asRecord(rootMaps.get(fallback)?.[name])
+      if (candidate) return candidate
+    }
+    return null
+  }
 
   const packages = new Map<string, DependencyPackageInput>()
   const active = new Set<string>()
@@ -637,6 +646,7 @@ export function analyzeDependencyGraph(
   const sourceImportNames = new Set(Object.keys(staticImports))
   for (const declaration of input.declarations) {
     if (declaration.section === 'peerDependencies' || declaration.section === 'optionalDependencies') continue
+    if (declaration.name.startsWith('@types/')) continue
     if (sourceImportNames.has(declaration.name)) continue
     addFinding(findings, {
       packageName: declaration.name,
@@ -645,7 +655,7 @@ export function analyzeDependencyGraph(
       ruleId: 'not-statically-imported',
       message: `No static source import was detected for direct dependency ${declaration.name}`,
       evidence: `Declared in ${declaration.section}; static import count is zero`,
-      recommendation: 'Review scripts, configuration, dynamic imports, runtime plugins, and package-manager tooling before considering removal.',
+      recommendation: 'Review scripts, configuration, dynamic imports, runtime plugins, type declarations and package-manager tooling before considering removal.',
       confidence: 'low',
     })
   }
