@@ -453,7 +453,15 @@ function analyzeFile(
       'Remove debugging statements before shipping code.')
   }
 
-  for (const diagnostic of source.parseDiagnostics) {
+  const syntaxCheck = ts.transpileModule(file.content, {
+    fileName: file.path,
+    reportDiagnostics: true,
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2024,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
+  })
+  for (const diagnostic of syntaxCheck.diagnostics ?? []) {
     const position = diagnostic.start ?? 0
     const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')
     addFinding(findings, file.path, source, 'syntax-diagnostic', 'high', 'syntax',
