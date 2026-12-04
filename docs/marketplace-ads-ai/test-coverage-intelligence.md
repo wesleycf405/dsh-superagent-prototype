@@ -1,10 +1,15 @@
-# AI Platform Test Coverage Intelligence Engine
+# AI Platform Test Coverage & Automated Test Intelligence Engines
 
-**Status:** planned design, not implemented runtime functionality.
+**Status:** implemented on `feature/test-coverage-intelligence` and validated by GitHub Actions on 2026-12-04. The Pull Request remains a draft and has not been merged into `main`.
 
 ## Purpose
 
-The Test Coverage Intelligence Engine measures which parts of the codebase and product behavior are exercised by automated tests. It helps the team find meaningful gaps, prioritize risk, and track whether changes preserve test coverage.
+This document describes two complementary engines for the host repository:
+
+- **Test Coverage Intelligence Engine:** measures which parts of source code are exercised, identifies gaps, compares coverage snapshots, and prioritizes uncovered code using explicit risk signals.
+- **Automated Test Intelligence Engine:** analyzes each Vitest run, summarizes test and suite outcomes, compares complete runs to identify regressions/resolutions, and flags potentially flaky tests only after mixed outcomes across multiple runs.
+
+Coverage measures execution, not correctness. A high percentage can still hide weak assertions, unrealistic fixtures, missing failure paths, or tests that repeat the same scenario.
 
 Coverage is evidence about the test suite, not proof that the software is defect-free. A high percentage can still hide weak assertions, unrealistic fixtures, missing failure paths, or tests that repeat the same scenario.
 
@@ -13,13 +18,16 @@ Coverage is evidence about the test suite, not proof that the software is defect
 The host repository is the `dsh-superagent` research prototype. Its current development contract in `package.json` is:
 
 - `pnpm typecheck`: TypeScript validation.
-- `pnpm test`: Vitest test suite.
+- `pnpm test`: direct Vitest run.
+- `pnpm test:coverage`: runs `scripts/run-tests-with-intelligence.mjs`, which invokes Vitest with V8 coverage and JSON reporting, then analyzes the JSON result.
 - `pnpm build`: package build.
-- `pnpm check`: runs typecheck, tests, and build in sequence.
+- `pnpm check`: runs typecheck, the coverage-enabled test/intelligence flow, and build in sequence.
 
-Vitest is configured in `vitest.config.ts` to include `tests/**/*.spec.{ts,tsx}`. The repository already contains a substantial test suite covering areas such as the core engine, store, sources, runtime, deployment, policy, tools, views, and panel components.
+Vitest is configured in `vitest.config.ts` to include `tests/**/*.spec.{ts,tsx}`, retain its normal reporters, write JSON to `.vitest/json/output.json`, and produce V8 coverage reports in `coverage/`. The runner writes its validated summary to `test-results/intelligence-summary.json`.
 
-This document describes the intended coverage intelligence capability. It does not claim that coverage instrumentation, dashboards, thresholds, or automated recommendations currently exist.
+CI uploads `coverage/`, `.vitest/`, and `test-results/` as an artifact, including hidden files, with a 14-day retention period. The runner removes stale JSON output before each run, writes a new summary when the JSON reporter succeeds, and preserves the Vitest exit code so failed tests still fail CI.
+
+The current implementation provides pure report analysis and risk-based prioritization. It does not add a dashboard, does not automatically retry or rewrite tests, and does not enforce a numeric coverage threshold.
 
 ## Responsibilities
 
@@ -122,29 +130,27 @@ Never report an overall percentage without identifying the measured scope and ex
 
 ## Current implementation state
 
-The first implementation slice is now present on the feature branch:
+The implementation is on the feature branch; the Pull Request remains a draft and has not been merged into `main`.
 
-- `@vitest/coverage-v8` is a pinned development dependency at 4.1.8, matching the repository's Vitest version; the manifest and pnpm lockfile were generated together.
-- Vitest is configured to include TypeScript and TSX files under `src/` and emit text, JSON-summary, and HTML reports into the ignored `coverage/` directory.
-- `pnpm test:coverage` is part of `pnpm check`, so the standard check runs typecheck, the complete test suite with coverage collection, and the build.
-- CI uploads the generated coverage folder as a 14-day artifact when the JSON summary exists.
-- The pure coverage report analyzer and risk prioritizer are present.
-- The Automated Test Intelligence Engine parses Vitest's JSON reporter output, summarizes test and suite results, compares revisions, and flags potentially flaky tests only after mixed outcomes across multiple complete runs.
-- `pnpm test:coverage` now invokes `scripts/run-tests-with-intelligence.mjs`: it clears stale output, runs Vitest, creates `.vitest/intelligence-summary.json` even after test failures when the JSON reporter output exists, and preserves the Vitest exit code.
-- CI preserves the regular terminal/GitHub Actions reporters and uploads `.vitest/` together with `coverage/`.
+- `@vitest/coverage-v8` is pinned to 4.1.8, matching Vitest, and the dependency/lockfile changes were generated together.
+- Vitest includes TypeScript and TSX files under `src/`, emits text, JSON-summary, and HTML coverage reports, and writes the JSON test-run report to `.vitest/json/output.json`.
+- `src/test-coverage.ts` validates and aggregates coverage summaries, maps files to configured modules, compares revisions, identifies missing scenario links, and ranks uncovered files by explainable risk signals.
+- `src/test-intelligence.ts` parses Vitest JSON reports, keeps file-level results separate from nested suite counts, validates totals and statuses, compares complete runs for regressions/resolved failures, and detects potentially flaky tests only when a test has both passing and failing outcomes across at least the configured number of complete runs.
+- `scripts/run-tests-with-intelligence.mjs` removes stale report output, runs Vitest with coverage, writes `test-results/intelligence-summary.json`, and preserves the test process exit code. A report can be created for a failed test run, but that run still fails CI.
+- CI uploads coverage, raw JSON, and the structured summary as a 14-day artifact, including hidden files.
 
-## Measured baseline
+## Measured coverage baseline
 
-The first successful full coverage run was produced by GitHub Actions for revision `e4e08695e2ca2ade0a9f18b31d7539ecec0ea103` on 2026-12-04. It covered 110 files under `src/`.
+The latest successful GitHub Actions run used revision `ee59c10e2656fb49d2492020d284044efe295e63` on 2026-12-04. Coverage included 111 files under `src/`.
 
 | Metric | Covered | Total | Coverage |
 | --- | ---: | ---: | ---: |
-| Lines | 5,882 | 6,030 | 97.54% |
-| Statements | 7,909 | 8,363 | 94.57% |
-| Functions | 2,399 | 2,554 | 93.93% |
-| Branches | 6,261 | 7,239 | 86.48% |
+| Lines | 6,047 | 6,209 | 97.39% |
+| Statements | 8,106 | 8,581 | 94.46% |
+| Functions | 2,442 | 2,598 | 93.99% |
+| Branches | 6,468 | 7,477 | 86.50% |
 
-Selected directory-level results from the same report:
+Selected directory-level results from the same run:
 
 | Source area | Files | Lines | Statements | Functions | Branches |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -154,8 +160,25 @@ Selected directory-level results from the same report:
 | `src/sources/` | 16 | 98.32% | 94.18% | 96.55% | 83.13% |
 | `src/infra/` | 5 | 98.65% | 97.29% | 95.24% | 89.34% |
 
-The new `src/test-coverage.ts` analyzer itself measured 100% line coverage, 94.78% statement coverage, 100% function coverage, and 85.41% branch coverage. Its branch and statement gaps should be reviewed before relying on it for release decisions.
+The coverage analyzers measured:
 
-The full text, JSON-summary, and HTML outputs were uploaded as the GitHub Actions artifact `test-coverage-e4e08695e2ca2ade0a9f18b31d7539ecec0ea103`, with a 14-day retention period. The CI run completed successfully, including the locked install, typecheck, coverage-enabled test suite, and build.
+| Module | Lines | Statements | Functions | Branches |
+| --- | ---: | ---: | ---: | ---: |
+| `src/test-coverage.ts` | 97.79% | 93.75% | 100.00% | 85.52% |
+| `src/test-intelligence.ts` | 91.79% | 89.80% | 97.29% | 87.36% |
 
-This baseline describes the existing `dsh-superagent` host repository, not a completed Marketplace Ads AI application. No numeric coverage threshold has been introduced; a threshold should be chosen only after scenario quality and risk are reviewed. The one-time lockfile-generation workflow was removed after the dependency and lockfile were committed. The test-run report is retained in the `.vitest/` artifact directory; no automatic retries, test deletions, or silent changes to test behavior are performed by this analyzer.
+## Measured automated test run
+
+The successful run for the same revision reported:
+
+| Dimension | Passed | Total | Failed/Pending/Todo |
+| --- | ---: | ---: | ---: |
+| Test cases | 1,215 | 1,215 | 0 |
+| Test files | 61 | 61 | 0 |
+| Nested Vitest suites | 136 | 136 | 0 |
+
+The summary was complete, marked successful, and contained zero diagnostics. File-result counts and nested Vitest suite counts are intentionally stored separately because they describe different levels of the report.
+
+The JSON reporter output, structured intelligence summary, and coverage HTML/JSON reports were uploaded in artifact `test-coverage-ee59c10e2656fb49d2492020d284044efe295e63` from the successful CI run. Both the push and Pull Request workflow runs passed installation, typecheck, tests with coverage, build, and artifact upload.
+
+This baseline describes the existing `dsh-superagent` research prototype, not a completed Marketplace Ads AI application. No numeric coverage threshold has been introduced; a threshold should be chosen only after scenario quality and risk are reviewed. The analyzer does not automatically retry, delete, suppress, or weaken tests, and it does not make release approval decisions on its own.
