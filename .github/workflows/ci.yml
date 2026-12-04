@@ -52,4 +52,5 @@ jobs:
             .vitest/
             test-results/
           if-no-files-found: warn
+          include-hidden-files: true
           retention-days: 14
