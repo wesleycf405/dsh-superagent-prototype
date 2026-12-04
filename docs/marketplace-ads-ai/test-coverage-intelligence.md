@@ -144,7 +144,7 @@ It reports unresolved required references, multiple installed versions, mutable 
 
 Registry lifecycle claims are not inferred from the lockfile. Deprecation, support status and latest-version findings require timestamped, sourced registry evidence within the configured freshness window. The CI runner does not query a registry; those fields remain explicitly unverified until a separate approved evidence source is connected.
 
-The runner `scripts/analyze-dependencies.mjs` reads `package.json`, runs `pnpm list --json --depth Infinity --lockfile-only` without installing or updating packages, extracts import usage from TypeScript/TSX files under `src/`, and writes `test-results/dependency-report.json`. `pnpm dependencies` runs this analysis, and `pnpm check` executes it before the build. Incomplete required dependency resolution fails the analysis; low-confidence usage signals do not.
+The runner `scripts/analyze-dependencies.mjs` reads `package.json`, runs `pnpm list --json --long --depth Infinity --lockfile-only --exclude-peers` without installing or updating packages, extracts import usage from TypeScript/TSX files under `src/`, and writes `test-results/dependency-report.json`. Peer requirements declared by the project are recorded separately from the transitive install graph, avoiding false cycle findings from peer-provider links. `pnpm dependencies` runs this analysis, and `pnpm check` executes it before the build. Incomplete required dependency resolution fails the analysis; low-confidence usage signals do not.
 
 ## Current implementation state
 
