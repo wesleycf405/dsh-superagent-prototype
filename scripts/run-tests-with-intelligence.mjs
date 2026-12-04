@@ -1,14 +1,17 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { buildTestRunReport } from '../src/test-intelligence.ts'
 
 const root = process.cwd()
 const outputDir = resolve(root, 'test-results')
-const rawReportPath = resolve(outputDir, 'vitest.json')
+const rawReportPath = resolve(root, '.vitest/json/output.json')
 const summaryPath = resolve(outputDir, 'intelligence-summary.json')
 
-await mkdir(outputDir, { recursive: true })
+await Promise.all([
+  mkdir(outputDir, { recursive: true }),
+  mkdir(dirname(rawReportPath), { recursive: true }),
+])
 await Promise.all([rm(rawReportPath, { force: true }), rm(summaryPath, { force: true })])
 
 console.log('[test-intelligence] Running Vitest with coverage and JSON reporting...')
