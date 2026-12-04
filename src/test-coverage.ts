@@ -270,3 +270,115 @@ export function findCoverageScenarioGaps(
   }
   return gaps
 }
+
+export interface CoverageRiskProfile {
+  path: string
+  /** Expected impact if this file's behavior fails, on a 1–5 scale. */
+  impact: number
+  /** Recent change frequency, on a 1–5 scale. */
+  changeFrequency: number
+  securitySensitive: boolean
+  integrationCritical: boolean
+  /** Related failures or incidents observed in the chosen review window. */
+  relatedFailures: number
+}
+
+export type CoverageRiskLevel = 'critical' | 'high' | 'moderate' | 'low'
+
+export interface PrioritizedCoverageGap {
+  path: string
+  module: string | null
+  score: number
+  level: CoverageRiskLevel
+  coverageGapPct: number
+  uncovered: Record<CoverageMetricName, number>
+  reasons: string[]
+}
+
+const GAP_WEIGHTS: Record<CoverageMetricName, number> = {
+  lines: 15,
+  statements: 15,
+  functions: 15,
+  branches: 55,
+}
+
+function coverageGapPct(metrics: CoverageMetricSet): number {
+  let weightedGap = 0
+  let availableWeight = 0
+  for (const name of COVERAGE_METRICS) {
+    const metric = metrics[name]
+    if (metric.total === 0) continue
+    availableWeight += GAP_WEIGHTS[name]
+    weightedGap += ((metric.total - metric.covered) / metric.total) * GAP_WEIGHTS[name]
+  }
+  return availableWeight === 0 ? 0 : Math.round((weightedGap / availableWeight) * 10000) / 100
+}
+
+function validateRiskProfile(profile: CoverageRiskProfile): void {
+  if (!profile.path.trim()) throw new TypeError('Coverage risk profile path must not be empty')
+  if (!Number.isInteger(profile.impact) || profile.impact < 1 || profile.impact > 5) {
+    throw new RangeError(`Coverage risk impact must be an integer from 1 to 5: ${profile.path}`)
+  }
+  if (!Number.isInteger(profile.changeFrequency) || profile.changeFrequency < 1 || profile.changeFrequency > 5) {
+    throw new RangeError(`Coverage risk change frequency must be an integer from 1 to 5: ${profile.path}`)
+  }
+  if (typeof profile.securitySensitive !== 'boolean' || typeof profile.integrationCritical !== 'boolean') {
+    throw new TypeError(`Coverage risk flags must be booleans: ${profile.path}`)
+  }
+  if (!Number.isInteger(profile.relatedFailures) || profile.relatedFailures < 0) {
+    throw new RangeError(`Coverage risk related failures must be a non-negative integer: ${profile.path}`)
+  }
+}
+
+/**
+ * Ranks only files with uncovered items and an explicit risk profile.
+ * The 0–100 score is an explainable prioritization aid, never a release gate.
+ */
+export function prioritizeCoverageGaps(
+  report: CoverageReport,
+  profiles: readonly CoverageRiskProfile[],
+): PrioritizedCoverageGap[] {
+  if (!report.complete) throw new Error('Cannot prioritize an incomplete coverage report')
+  const files = new Map(report.files.map(file => [normalizePath(file.path), file]))
+  const seen = new Set<string>()
+  const ranked: PrioritizedCoverageGap[] = []
+
+  for (const profile of profiles) {
+    validateRiskProfile(profile)
+    const path = normalizePath(profile.path)
+    if (seen.has(path)) throw new Error(`Duplicate coverage risk profile: ${path}`)
+    seen.add(path)
+    const file = files.get(path)
+    if (!file) throw new Error(`Coverage risk profile does not match a report file: ${path}`)
+
+    const uncovered = Object.fromEntries(COVERAGE_METRICS.map(name => [
+      name,
+      Math.max(0, file.metrics[name].total - file.metrics[name].covered),
+    ])) as Record<CoverageMetricName, number>
+    if (COVERAGE_METRICS.every(name => uncovered[name] === 0)) continue
+
+    const gapPct = coverageGapPct(file.metrics)
+    const failureFactor = Math.min(profile.relatedFailures, 5)
+    const score = Math.round((
+      (profile.impact / 5) * 20 +
+      (profile.changeFrequency / 5) * 15 +
+      (profile.securitySensitive ? 15 : 0) +
+      (profile.integrationCritical ? 15 : 0) +
+      (failureFactor / 5) * 15 +
+      (gapPct / 100) * 20
+    ) * 100) / 100
+    const level: CoverageRiskLevel = score >= 80 ? 'critical' : score >= 60 ? 'high' : score >= 35 ? 'moderate' : 'low'
+    const reasons: string[] = []
+    if (profile.impact >= 4) reasons.push(`High functional impact (${profile.impact}/5)`)
+    if (profile.changeFrequency >= 4) reasons.push(`Frequent changes (${profile.changeFrequency}/5)`)
+    if (profile.securitySensitive) reasons.push('Security-sensitive behavior')
+    if (profile.integrationCritical) reasons.push('Critical external integration')
+    if (profile.relatedFailures > 0) reasons.push(`${profile.relatedFailures} related failure(s) in the selected review window`)
+    if (uncovered.branches > 0) reasons.push(`${uncovered.branches} uncovered branch(es)`)
+    reasons.push(`Weighted coverage gap: ${gapPct.toFixed(2)}%`)
+
+    ranked.push({ path, module: file.module, score, level, coverageGapPct: gapPct, uncovered, reasons })
+  }
+
+  return ranked.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path))
+}
