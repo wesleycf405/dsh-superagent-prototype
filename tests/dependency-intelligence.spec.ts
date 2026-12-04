@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildDependencyAnalysisInput,
   analyzeDependencyGraph,
   compareDependencyGraphs,
   type DependencyAnalysisInput,
@@ -43,6 +44,7 @@ describe('dependency intelligence', () => {
       declaredDirect: 2,
       resolvedDirect: 2,
       unresolvedDirect: 0,
+      unresolvedTransitive: 0,
       transitiveEdges: 1,
       resolvedPackages: 3,
       reachablePackages: 3,
