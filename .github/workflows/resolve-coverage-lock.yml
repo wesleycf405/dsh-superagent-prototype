@@ -1,0 +1,45 @@
+name: Resolve Vitest coverage provider
+
+on:
+  push:
+    branches:
+      - feature/test-coverage-intelligence
+    paths:
+      - .github/workflows/resolve-coverage-lock.yml
+
+permissions:
+  contents: write
+
+jobs:
+  lockfile:
+    name: Resolve and commit the matching pnpm lockfile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/test-coverage-intelligence
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.7.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.19.0
+
+      - name: Install the existing locked dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Add the version-matched Vitest V8 coverage provider
+        run: pnpm add --save-dev --save-exact @vitest/coverage-v8@4.1.8
+
+      - name: Commit the generated manifest and lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json pnpm-lock.yaml
+          git commit -m "build: add Vitest V8 coverage provider"
+          git push origin HEAD:feature/test-coverage-intelligence
