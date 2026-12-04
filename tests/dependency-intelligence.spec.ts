@@ -45,6 +45,7 @@ describe('dependency intelligence', () => {
       resolvedDirect: 2,
       unresolvedDirect: 0,
       unresolvedTransitive: 0,
+      unresolvedPeerReferences: 0,
       transitiveEdges: 1,
       resolvedPackages: 3,
       reachablePackages: 3,
@@ -336,6 +337,42 @@ describe('dependency intelligence', () => {
     expect(buildDependencyAnalysisInput(manifest, listing).packages).toHaveLength(1)
     expect(() => buildDependencyAnalysisInput({}, listing)).toThrow('package.json must provide a package name and version')
     expect(() => buildDependencyAnalysisInput(manifest, null)).toThrow('pnpm list JSON did not contain a root project object')
+  })
+
+
+  it('does not report peer-contract cycles as installed dependency cycles', () => {
+    const report = analyzeDependencyGraph(inventory({
+      declarations: [{ name: 'alpha', specifier: '^1.0.0', section: 'dependencies', resolvedPackageId: 'alpha@1.2.0' }],
+      packages: [
+        pkg('alpha@1.2.0', 'alpha', '1.2.0', [
+          { name: 'host-api', specifier: '^2.0.0', section: 'peerDependencies', resolvedPackageId: 'host-api@2.1.0' },
+        ]),
+        pkg('host-api@2.1.0', 'host-api', '2.1.0', [
+          { name: 'alpha', specifier: '^1.0.0', section: 'peerDependencies', resolvedPackageId: 'alpha@1.2.0' },
+        ]),
+      ],
+    }))
+    expect(report.complete).toBe(true)
+    expect(report.findings.some(item => item.ruleId === 'dependency-cycle')).toBe(false)
+    expect(report.counts.transitiveEdges).toBe(2)
+  })
+
+  it('keeps unresolved non-optional peer contracts visible without treating them as install failures', () => {
+    const report = analyzeDependencyGraph(inventory({
+      declarations: [{ name: 'alpha', specifier: '^1.0.0', section: 'dependencies', resolvedPackageId: 'alpha@1.2.0' }],
+      packages: [pkg('alpha@1.2.0', 'alpha', '1.2.0', [
+        { name: 'host-api', specifier: '^2.0.0', section: 'peerDependencies' },
+      ])],
+    }))
+    expect(report.complete).toBe(true)
+    expect(report.counts.unresolvedTransitive).toBe(0)
+    expect(report.counts.unresolvedPeerReferences).toBe(1)
+    expect(report.findings).toContainEqual(expect.objectContaining({
+      ruleId: 'unresolved-peer-dependency',
+      category: 'compatibility',
+      packageName: 'host-api',
+      severity: 'medium',
+    }))
   })
 
   it('refuses to compare incomplete reports', () => {
