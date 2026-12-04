@@ -21,13 +21,15 @@ The host repository is the `dsh-superagent` research prototype. Its current deve
 - `pnpm test`: direct Vitest run.
 - `pnpm test:coverage`: runs `scripts/run-tests-with-intelligence.mjs`, which invokes Vitest with V8 coverage and JSON reporting, then analyzes the JSON result.
 - `pnpm build`: package build.
-- `pnpm check`: runs typecheck, the coverage-enabled test/intelligence flow, and build in sequence.
+- `pnpm code-quality`: runs the TypeScript AST-based static code quality report.
+- `pnpm dependencies`: analyzes the pnpm lockfile-backed dependency graph and source imports.
+- `pnpm check`: runs typecheck, tests with coverage and intelligence, code quality, dependency analysis, and build in sequence.
 
 Vitest is configured in `vitest.config.ts` to include `tests/**/*.spec.{ts,tsx}`, retain its normal reporters, write JSON to `.vitest/json/output.json`, and produce V8 coverage reports in `coverage/`. The runner writes its validated summary to `test-results/intelligence-summary.json`.
 
 CI uploads `coverage/`, `.vitest/`, and `test-results/` as an artifact, including hidden files, with a 14-day retention period. The runner removes stale JSON output before each run, writes a new summary when the JSON reporter succeeds, and preserves the Vitest exit code so failed tests still fail CI.
 
-The current implementation provides pure report analysis and risk-based prioritization. It does not add a dashboard, does not automatically retry or rewrite tests, and does not enforce a numeric coverage threshold.
+The implementation includes coverage analysis, automated test-run intelligence, AST-based code quality analysis, and package dependency graph analysis. It does not add a dashboard, automatically retry or rewrite tests, automatically change dependency versions, or enforce numeric coverage/quality thresholds.
 
 ## Responsibilities
 
@@ -227,6 +229,46 @@ Selected module indicators:
 
 The largest review signals include high decision complexity in functions such as `observe` in `src/app/retry-health.ts`, `answer` in `src/core/replies.ts`, and `pollThread` in `src/sources/feishu-loops.ts`. These findings identify candidates for human review; they do not prove defects. The overall and module indicators are weighted heuristics and must not be used as guarantees or as automatic release gates.
 
-Both push and Pull Request CI runs for this revision passed installation, typecheck, all 1,224 tests, coverage collection, static code-quality analysis, build, and artifact upload. The artifact contains coverage HTML/JSON, raw Vitest JSON, the test-intelligence summary, and the code-quality report.
+Both push and Pull Request CI runs for the code-quality revision passed installation, typecheck, 1,224 tests, coverage collection, static code-quality analysis, build, and artifact upload. The artifact contained coverage HTML/JSON, raw Vitest JSON, the test-intelligence summary, and the code-quality report.
 
 This baseline describes the existing `dsh-superagent` research prototype, not a completed Marketplace Ads AI application. No numeric coverage or quality threshold has been introduced; thresholds should be considered only after scenario quality, rule calibration, and human review. The analyzers do not automatically rewrite, retry, delete, suppress, or weaken tests or source code, and they do not approve releases.
+
+
+## Dependency Intelligence measured baseline
+
+The successful GitHub Actions run for revision `81d271fda263423a3718cccdc0dd0f889d265c90` on 2026-12-04 generated a dependency graph from `package.json` and the pnpm lockfile. It scanned 113 TypeScript/TSX source files and detected 30 package names in static source imports.
+
+| Graph measure | Result |
+| --- | ---: |
+| Resolved package versions (nodes) | 297 |
+| Direct declarations | 62 |
+| Direct declarations resolved | 62 |
+| Transitive dependency edges | 426 |
+| Reachable package nodes | 297 |
+| Unresolved required direct references | 0 |
+| Unresolved required transitive references | 0 |
+| Unresolved peer references | 0 |
+| Package names with multiple installed versions | 5 |
+| Additional installed versions in those groups | 5 |
+
+The analyzer produced nine review findings: **five medium** and **four low**, with no high or critical findings.
+
+The five version-split findings were:
+
+| Package | Installed versions |
+| --- | --- |
+| `@deepseek-ai/cosmokit` | `1.8.5`, `1.8.6-alpha.1` |
+| `js-tokens` | `4.0.0`, `10.0.2` |
+| `negotiator` | `0.6.4`, `1.1.0` |
+| `undici` | `7.29.1`, `8.11.2` |
+| `undici-types` | `6.21.0`, `7.29.1` |
+
+The four low-confidence static-import review signals were `@vitest/coverage-v8`, `jsdom`, `tsdown`, and `vitest`. The import scanner only examines `src/`; these packages may be used through tests, configuration, scripts, or build tooling. The result is not a recommendation to uninstall them.
+
+**Registry lifecycle checks were not performed.** The report contains zero timestamped registry-evidence items. Therefore it does not claim that any version is currently latest, deprecated, unsupported, vulnerable, or safe. The five version splits are observations of the lockfile, not proof that deduplication is possible or desirable.
+
+The dependency analyzer itself had 89.02% line, 85.01% statement, 100% function, and 75.07% branch coverage in this run. Its untested paths remain candidates for additional tests.
+
+The same successful revision passed both push and Pull Request CI: locked install, typecheck, 1,239 tests, coverage collection, code quality, dependency graph analysis, build, and report artifact upload. The resulting artifact includes `test-results/dependency-report.json`, alongside the coverage and test intelligence reports.
+
+This report describes the dependency tree of the `dsh-superagent` research prototype used as the host repository. It is not a Marketplace Ads AI production dependency inventory. No package was upgraded, removed, deduplicated, or otherwise changed by the analyzer.
