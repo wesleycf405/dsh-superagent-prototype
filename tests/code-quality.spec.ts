@@ -85,9 +85,9 @@ describe('code quality intelligence', () => {
     ], {
       thresholds: {
         longFileLines: 5,
-        veryLongFileLines: 10,
+        veryLongFileLines: 20,
         longFunctionLines: 4,
-        veryLongFunctionLines: 8,
+        veryLongFunctionLines: 20,
       },
     })
     expect(report.files[0]?.findings.map(finding => finding.ruleId)).toEqual(expect.arrayContaining([
