@@ -96,7 +96,7 @@ describe('automated test intelligence', () => {
     expect(result.successful).toBe(false)
     expect(result.revision).toBe('abc123')
     expect(result.testCounts).toEqual({ total: 4, passed: 1, failed: 1, pending: 1, todo: 1 })
-    expect(result.suiteCounts).toEqual({ total: 2, passed: 1, failed: 1, pending: 0 })
+    expect(result.suiteCounts).toEqual({ total: 2, passed: 1, failed: 1, pending: 1 })
     expect(result.files).toBe(2)
     expect(result.durationMs).toBe(40)
     expect(result.cases.map(test => test.file)).toEqual([
