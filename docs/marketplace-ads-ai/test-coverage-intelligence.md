@@ -104,7 +104,7 @@ Never report an overall percentage without identifying the measured scope and ex
 1. Inventory current test and source files and establish an explicit mapping.
 2. Verify the repository's installed Vitest coverage provider and lockfile before adding dependencies. **Done:** V8 provider is pinned to the same 4.1.8 version as Vitest.
 3. Add coverage collection with a reproducible command and machine-readable output. **Configured:** `pnpm test:coverage` uses V8 and writes text, JSON summary, and HTML reports to `coverage/`.
-4. Generate and review a baseline report, confirm all source files are included, and inspect exclusions. **Pending CI verification.**
+4. Generate and review a baseline report, confirm all source files are included, and inspect exclusions. **Done for the current host-repository revision; future revisions should produce comparable snapshots.**
 5. Add scenario-to-test mapping and risk-based gap reporting.
 6. Add trend comparison and reviewable recommendations.
 7. Integrate reports into change-impact and release workflows after the standalone reports are reliable.
@@ -130,4 +130,29 @@ The first implementation slice is now present on the feature branch:
 - CI uploads the generated coverage folder as a 14-day artifact when the JSON summary exists.
 - The pure report analyzer and six tests are present.
 
-The initial CI run with the new coverage configuration must still verify that the actual Vitest report is produced and inspect its measured baseline. No numeric coverage threshold has been introduced; a threshold should be chosen only after the baseline and scenario quality are reviewed. The temporary lockfile-generation workflow is removed after its one-time task.
+## Measured baseline
+
+The first successful full coverage run was produced by GitHub Actions for revision `e4e08695e2ca2ade0a9f18b31d7539ecec0ea103` on 2026-12-04. It covered 110 files under `src/`.
+
+| Metric | Covered | Total | Coverage |
+| --- | ---: | ---: | ---: |
+| Lines | 5,882 | 6,030 | 97.54% |
+| Statements | 7,909 | 8,363 | 94.57% |
+| Functions | 2,399 | 2,554 | 93.93% |
+| Branches | 6,261 | 7,239 | 86.48% |
+
+Selected directory-level results from the same report:
+
+| Source area | Files | Lines | Statements | Functions | Branches |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `src/core/` | 15 | 99.71% | 98.08% | 99.62% | 92.68% |
+| `src/app/` | 38 | 97.31% | 94.42% | 94.16% | 87.58% |
+| `src/client/` | 25 | 95.05% | 92.32% | 88.72% | 82.97% |
+| `src/sources/` | 16 | 98.32% | 94.18% | 96.55% | 83.13% |
+| `src/infra/` | 5 | 98.65% | 97.29% | 95.24% | 89.34% |
+
+The new `src/test-coverage.ts` analyzer itself measured 100% line coverage, 94.78% statement coverage, 100% function coverage, and 85.41% branch coverage. Its branch and statement gaps should be reviewed before relying on it for release decisions.
+
+The full text, JSON-summary, and HTML outputs were uploaded as the GitHub Actions artifact `test-coverage-e4e08695e2ca2ade0a9f18b31d7539ecec0ea103`, with a 14-day retention period. The CI run completed successfully, including the locked install, typecheck, coverage-enabled test suite, and build.
+
+This baseline describes the existing `dsh-superagent` host repository, not a completed Marketplace Ads AI application. No numeric coverage threshold has been introduced; a threshold should be chosen only after scenario quality and risk are reviewed. The one-time lockfile-generation workflow was removed after the dependency and lockfile were committed.
