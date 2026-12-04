@@ -229,6 +229,113 @@ describe('dependency intelligence', () => {
     expect(comparison.unchanged).toBe(0)
   })
 
+
+  it('normalizes a pnpm JSON tree with production, development, optional, peer, and transitive packages', () => {
+    const path = (packageName: string, version: string) =>
+      `/repo/node_modules/.pnpm/${packageName.replace('/', '+')}@${version}/node_modules/${packageName}`
+    const manifest = {
+      name: 'marketplace-ads-ai',
+      version: '0.1.0',
+      dependencies: { alpha: '^1.0.0' },
+      devDependencies: { beta: '~2.0.0' },
+      optionalDependencies: { gamma: '^3.0.0' },
+      peerDependencies: { delta: '^4.0.0' },
+    }
+    const listing = [{
+      name: 'marketplace-ads-ai',
+      version: '0.1.0',
+      dependencies: {
+        alpha: {
+          name: 'alpha',
+          version: '1.2.0',
+          path: path('alpha', '1.2.0'),
+          dependencies: {
+            epsilon: {
+              name: 'epsilon',
+              version: '5.0.0',
+              path: path('epsilon', '5.0.0'),
+            },
+          },
+        },
+      },
+      devDependencies: {
+        beta: { name: 'beta', version: '2.1.0', path: path('beta', '2.1.0') },
+      },
+      optionalDependencies: {
+        gamma: { name: 'gamma', version: '3.0.0', path: path('gamma', '3.0.0') },
+      },
+      peerDependencies: {
+        delta: { name: 'delta', version: '4.2.0', path: path('delta', '4.2.0') },
+      },
+    }]
+    const input = buildDependencyAnalysisInput(manifest, listing, { alpha: 2, epsilon: 1 }, '2026-12-04T12:00:00.000Z')
+    const report = analyzeDependencyGraph(input, { revision: 'pnpm-lock-revision' })
+
+    expect(input.declarations.map(item => [item.name, item.section])).toEqual([
+      ['alpha', 'dependencies'],
+      ['beta', 'devDependencies'],
+      ['gamma', 'optionalDependencies'],
+      ['delta', 'peerDependencies'],
+    ])
+    expect(report.complete).toBe(true)
+    expect(report.counts).toMatchObject({
+      declaredDirect: 4,
+      resolvedDirect: 4,
+      unresolvedDirect: 0,
+      unresolvedTransitive: 0,
+      resolvedPackages: 5,
+      reachablePackages: 5,
+      transitiveEdges: 1,
+    })
+    expect(report.packages.find(item => item.name === 'alpha')).toMatchObject({
+      direct: true,
+      importedBySourceCount: 2,
+    })
+    expect(report.packages.find(item => item.name === 'epsilon')).toMatchObject({
+      direct: false,
+      dependentNames: ['alpha'],
+      importedBySourceCount: 1,
+    })
+    expect(report.revision).toBe('pnpm-lock-revision')
+  })
+
+  it('compares stable releases after prereleases instead of treating them as the same version', () => {
+    const before = analyzeDependencyGraph(inventory({
+      declarations: [{ name: 'alpha', specifier: '^2.0.0-beta.1', section: 'dependencies', resolvedPackageId: 'alpha@2.0.0-beta.2' }],
+      packages: [pkg('alpha@2.0.0-beta.2', 'alpha', '2.0.0-beta.2')],
+    }), { revision: 'before' })
+    const after = analyzeDependencyGraph(inventory({
+      declarations: [{ name: 'alpha', specifier: '^2.0.0', section: 'dependencies', resolvedPackageId: 'alpha@2.0.0' }],
+      packages: [pkg('alpha@2.0.0', 'alpha', '2.0.0')],
+    }), { revision: 'after' })
+    expect(compareDependencyGraphs(before, after)).toMatchObject({
+      beforeRevision: 'before',
+      afterRevision: 'after',
+      upgraded: [{ name: 'alpha', from: '2.0.0-beta.2', to: '2.0.0' }],
+    })
+  })
+
+  it('counts an optional unresolved transitive edge without marking the whole graph incomplete', () => {
+    const report = analyzeDependencyGraph(inventory({
+      declarations: [{ name: 'alpha', specifier: '^1.0.0', section: 'dependencies', resolvedPackageId: 'alpha@1.2.0' }],
+      packages: [pkg('alpha@1.2.0', 'alpha', '1.2.0', [
+        { name: 'platform-addon', specifier: '^1.0.0', optional: true },
+      ])],
+    }))
+    expect(report.complete).toBe(true)
+    expect(report.counts.unresolvedTransitive).toBe(0)
+    expect(report.findings.some(item => item.ruleId === 'unresolved-dependency' && item.packageName === 'platform-addon')).toBe(false)
+  })
+
+  it('accepts JSON output as an object or one-element array and rejects malformed roots', () => {
+    const manifest = { name: 'sample', version: '1.0.0', dependencies: { alpha: '^1.0.0' } }
+    const listing = { name: 'sample', dependencies: { alpha: { name: 'alpha', version: '1.0.0', path: '/repo/node_modules/.pnpm/alpha@1.0.0/node_modules/alpha' } } }
+    expect(buildDependencyAnalysisInput(manifest, [listing]).packages).toHaveLength(1)
+    expect(buildDependencyAnalysisInput(manifest, listing).packages).toHaveLength(1)
+    expect(() => buildDependencyAnalysisInput({}, listing)).toThrow('package.json must provide a package name and version')
+    expect(() => buildDependencyAnalysisInput(manifest, null)).toThrow('pnpm list JSON did not contain a root project object')
+  })
+
   it('refuses to compare incomplete reports', () => {
     const valid = analyzeDependencyGraph(inventory())
     const invalid = analyzeDependencyGraph(inventory({ declarations: [], packages: [] }))
