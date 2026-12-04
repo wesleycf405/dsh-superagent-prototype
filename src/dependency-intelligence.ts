@@ -211,6 +211,7 @@ export function buildDependencyAnalysisInput(
     asRecord(root.dependencies),
     asRecord(root.devDependencies),
     asRecord(root.optionalDependencies),
+    asRecord(root.peerDependencies),
   ].filter((value): value is Record<string, unknown> => value !== null)
   const rootReference = (name: string): Record<string, unknown> | null => {
     for (const map of directMaps) {
@@ -246,7 +247,7 @@ export function buildDependencyAnalysisInput(
     packages.set(id, node)
     active.add(id)
 
-    for (const section of ['dependencies', 'optionalDependencies'] as const) {
+    for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies'] as const) {
       const children = asRecord(reference[section])
       if (!children) continue
       for (const childName of Object.keys(children).sort()) {
@@ -258,7 +259,7 @@ export function buildDependencyAnalysisInput(
             ? child.specifier
             : validString(child?.version) ? child.version : '*',
           ...(childId ? { resolvedPackageId: childId } : {}),
-          optional: section === 'optionalDependencies' || child?.optional === true,
+          optional: section === 'optionalDependencies' || child?.optional === true || asRecord(reference.peerDependenciesMeta)?.[childName] === true,
         })
       }
     }
