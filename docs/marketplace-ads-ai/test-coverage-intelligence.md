@@ -136,6 +136,16 @@ Findings are grouped by source module and include location, evidence, severity, 
 
 The repository runner `scripts/analyze-code-quality.mjs` scans `src/` recursively and writes `test-results/code-quality-report.json`. `pnpm code-quality` executes it, and `pnpm check` runs it after the complete test and coverage flow and before the build. The report is uploaded as part of the same 14-day CI artifact. A low score or static finding does not by itself fail CI; failure to complete analysis does.
 
+## Dependency Intelligence Engine
+
+The Dependency Intelligence Engine builds an explainable graph from the package manifest and pnpm's JSON dependency tree. It distinguishes direct dependencies by section from transitive edges, tracks resolved package identities and versions, computes reachability and dependent impact, and compares inventories between revisions.
+
+It reports unresolved required references, multiple installed versions, mutable or non-registry specifiers, possible direct dependencies without a detected static source import, and dependency cycles. A missing static import is a low-confidence review signal only: scripts, configuration, dynamic runtime loading and optional integrations can use a package without appearing in source imports. It never removes, deduplicates, or upgrades packages automatically.
+
+Registry lifecycle claims are not inferred from the lockfile. Deprecation, support status and latest-version findings require timestamped, sourced registry evidence within the configured freshness window. The CI runner does not query a registry; those fields remain explicitly unverified until a separate approved evidence source is connected.
+
+The runner `scripts/analyze-dependencies.mjs` reads `package.json`, runs `pnpm list --json --depth Infinity --lockfile-only` without installing or updating packages, extracts import usage from TypeScript/TSX files under `src/`, and writes `test-results/dependency-report.json`. `pnpm dependencies` runs this analysis, and `pnpm check` executes it before the build. Incomplete required dependency resolution fails the analysis; low-confidence usage signals do not.
+
 ## Current implementation state
 
 The implementation is on the feature branch; the Pull Request remains a draft and has not been merged into `main`.
@@ -148,6 +158,8 @@ The implementation is on the feature branch; the Pull Request remains a draft an
 - `src/code-quality.ts` analyzes the TypeScript AST and emits per-function, per-file, and per-module metrics plus evidence-linked static findings and recommendations.
 - `tests/code-quality.spec.ts` contains nine tests for complexity, nesting, size thresholds, unsafe/suppressed patterns, possible duplication, syntax findings, deterministic output, and invalid inputs.
 - `scripts/analyze-code-quality.mjs` scans `src/` recursively and writes `test-results/code-quality-report.json`; `pnpm code-quality` runs it as part of `pnpm check`.
+- `src/dependency-intelligence.ts` builds a direct/transitive package graph, identifies version splits, cycles, unresolved paths and low-confidence possible unused dependencies, and compares inventories by revision.
+- `scripts/analyze-dependencies.mjs` reads the manifest and pnpm's lockfile-backed JSON tree, counts source imports, and writes `test-results/dependency-report.json`; `pnpm dependencies` runs it as part of `pnpm check`.
 - CI uploads coverage, raw JSON, the test-intelligence summary, and the code-quality report as a 14-day artifact, including hidden files.
 
 ## Measured coverage baseline
