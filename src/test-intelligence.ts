@@ -296,7 +296,9 @@ export function buildTestRunReport(input: unknown, options: BuildTestRunOptions 
     diagnostics.push('Reported test totals do not match the collected assertion results')
   }
   if (!equalSuiteCounts(actualSuites, reportedSuites)) {
-    diagnostics.push('Reported suite totals do not match the collected test suites')
+    diagnostics.push(
+      `Reported suite totals differ from collected suite results: reported total=${reportedSuites.total}, passed=${reportedSuites.passed}, failed=${reportedSuites.failed}, pending=${reportedSuites.pending}; collected total=${actualSuites.total}, passed=${actualSuites.passed}, failed=${actualSuites.failed}, pending=${actualSuites.pending}`,
+    )
   }
   const hasFailures = actualTests.failed > 0 || actualSuites.failed > 0
   if (input.success === true && hasFailures) {
