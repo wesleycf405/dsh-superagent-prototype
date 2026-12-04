@@ -52,6 +52,14 @@ export interface TestSuiteCounts {
   pending: number
 }
 
+/** Vitest's nested describe/suite counters; these are not the same as test file results. */
+export interface FrameworkSuiteCounts {
+  total: number
+  passed: number
+  failed: number
+  pending: number
+}
+
 export interface TestRunReport {
   revision?: string
   generatedAt: string
@@ -60,7 +68,10 @@ export interface TestRunReport {
   reportedSuccess: boolean
   startedAt: number
   testCounts: TestCounts
+  /** Counts of result files, one result per test file. */
   suiteCounts: TestSuiteCounts
+  /** Counts of nested suites as reported by Vitest; may be greater than the file count. */
+  frameworkSuiteCounts: FrameworkSuiteCounts
   durationMs: number | null
   files: number
   cases: TestCaseResult[]
@@ -181,10 +192,6 @@ function equalCounts(actual: TestCounts, reported: TestCounts): boolean {
   return (['total', 'passed', 'failed', 'pending', 'todo'] as const).every(key => actual[key] === reported[key])
 }
 
-function equalSuiteCounts(actual: TestSuiteCounts, reported: TestSuiteCounts): boolean {
-  return (['total', 'passed', 'failed', 'pending'] as const).every(key => actual[key] === reported[key])
-}
-
 /**
  * Validates and summarizes the JSON reporter result emitted by Vitest.
  * Count mismatches or unknown result states make the report incomplete.
@@ -295,12 +302,10 @@ export function buildTestRunReport(input: unknown, options: BuildTestRunOptions 
   if (!equalCounts(actualTests, reportedTests)) {
     diagnostics.push('Reported test totals do not match the collected assertion results')
   }
-  if (!equalSuiteCounts(actualSuites, reportedSuites)) {
-    diagnostics.push(
-      `Reported suite totals differ from collected suite results: reported total=${reportedSuites.total}, passed=${reportedSuites.passed}, failed=${reportedSuites.failed}, pending=${reportedSuites.pending}; collected total=${actualSuites.total}, passed=${actualSuites.passed}, failed=${actualSuites.failed}, pending=${actualSuites.pending}`,
-    )
+  if (reportedSuites.total !== reportedSuites.passed + reportedSuites.failed + reportedSuites.pending) {
+    diagnostics.push('Vitest nested suite totals do not add up to the reported suite count')
   }
-  const hasFailures = actualTests.failed > 0 || actualSuites.failed > 0
+  const hasFailures = actualTests.failed > 0 || actualSuites.failed > 0 || reportedSuites.failed > 0
   if (input.success === true && hasFailures) {
     diagnostics.push('Vitest reports success despite failed tests or suites')
   }
@@ -320,6 +325,7 @@ export function buildTestRunReport(input: unknown, options: BuildTestRunOptions 
     startedAt,
     testCounts: actualTests,
     suiteCounts: actualSuites,
+    frameworkSuiteCounts: reportedSuites,
     durationMs,
     files: suites.length,
     cases,
