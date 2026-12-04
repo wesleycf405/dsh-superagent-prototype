@@ -129,6 +129,7 @@ export interface DependencyModuleSummary {
 
 export interface DependencyAnalysisReport {
   root: { name: string; version: string }
+  revision?: string
   generatedAt: string
   complete: boolean
   counts: DependencyGraphCounts
@@ -148,6 +149,135 @@ export interface DependencyComparison {
   upgraded: Array<{ name: string; from: string; to: string }>
   downgraded: Array<{ name: string; from: string; to: string }>
   unchanged: number
+}
+
+export interface DependencyManifestInput {
+  name: string
+  version: string
+  dependencies?: Record<string, string>
+  devDependencies?: Record<string, string>
+  optionalDependencies?: Record<string, string>
+  peerDependencies?: Record<string, string>
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null
+}
+
+function stablePackageId(path: string | undefined, name: string, version: string): string {
+  if (path) {
+    const normalized = path.replace(/\\/g, '/')
+    const marker = '/.pnpm/'
+    const index = normalized.lastIndexOf(marker)
+    if (index >= 0) return normalized.slice(index + marker.length)
+    const modulesIndex = normalized.lastIndexOf('/node_modules/')
+    if (modulesIndex >= 0) return normalized.slice(modulesIndex + 1)
+  }
+  return `${name}@${version}`
+}
+
+/**
+ * Converts package.json and pnpm's JSON dependency tree into normalized graph
+ * input. It accepts the root project as one object or a one-element JSON array.
+ */
+export function buildDependencyAnalysisInput(
+  manifestInput: unknown,
+  listingInput: unknown,
+  staticImports: Record<string, number> = {},
+  generatedAt?: string,
+): DependencyAnalysisInput {
+  const manifest = asRecord(manifestInput)
+  if (!manifest || !validString(manifest.name) || !validString(manifest.version)) {
+    throw new TypeError('package.json must provide a package name and version')
+  }
+  const listedRoots = Array.isArray(listingInput) ? listingInput : [listingInput]
+  const root = listedRoots.map(asRecord).find(item => item?.name === manifest.name) ?? asRecord(listedRoots[0])
+  if (!root) throw new TypeError('pnpm list JSON did not contain a root project object')
+
+  const declarations: DependencyDeclarationInput[] = []
+  for (const section of SECTIONS) {
+    const block = asRecord(manifest[section])
+    if (!block) continue
+    for (const [name, specifier] of Object.entries(block)) {
+      if (!validString(specifier)) throw new TypeError(`Invalid dependency specifier for ${name}`)
+      declarations.push({ name, specifier, section })
+    }
+  }
+
+  const directMaps = [
+    asRecord(root.dependencies),
+    asRecord(root.devDependencies),
+    asRecord(root.optionalDependencies),
+  ].filter((value): value is Record<string, unknown> => value !== null)
+  const rootReference = (name: string): Record<string, unknown> | null => {
+    for (const map of directMaps) {
+      const reference = asRecord(map[name])
+      if (reference) return reference
+    }
+    return null
+  }
+
+  const packages = new Map<string, DependencyPackageInput>()
+  const active = new Set<string>()
+  const addReference = (nameHint: string, value: unknown): string | null => {
+    const reference = asRecord(value)
+    if (!reference) return null
+    const name = validString(reference.name) ? reference.name : nameHint
+    const version = validString(reference.version) ? reference.version : null
+    if (!version) return null
+    const id = stablePackageId(validString(reference.path) ? reference.path : undefined, name, version)
+    if (active.has(id)) return id
+    if (packages.has(id)) return id
+
+    const engineMap = asRecord(reference.engines)
+    const nodeEngine = engineMap?.node
+    const node: DependencyPackageInput = {
+      id,
+      name,
+      version,
+      license: validString(reference.license) ? reference.license : null,
+      enginesNode: validString(nodeEngine) ? nodeEngine : null,
+      integrity: validString(reference.integrity) ? reference.integrity : null,
+      dependencies: [],
+    }
+    packages.set(id, node)
+    active.add(id)
+
+    for (const section of ['dependencies', 'optionalDependencies'] as const) {
+      const children = asRecord(reference[section])
+      if (!children) continue
+      for (const childName of Object.keys(children).sort()) {
+        const child = asRecord(children[childName])
+        const childId = addReference(childName, child)
+        node.dependencies!.push({
+          name: childName,
+          specifier: validString(child?.specifier)
+            ? child.specifier
+            : validString(child?.version) ? child.version : '*',
+          ...(childId ? { resolvedPackageId: childId } : {}),
+          optional: section === 'optionalDependencies' || child?.optional === true,
+        })
+      }
+    }
+    active.delete(id)
+    return id
+  }
+
+  for (const declaration of declarations) {
+    const reference = rootReference(declaration.name)
+    const packageId = reference ? addReference(declaration.name, reference) : null
+    if (packageId) declaration.resolvedPackageId = packageId
+  }
+
+  return {
+    root: { name: manifest.name, version: manifest.version },
+    declarations,
+    packages: [...packages.values()],
+    staticImports,
+    ...(generatedAt ? { generatedAt } : {}),
+  }
 }
 
 export interface AnalyzeDependencyOptions {
@@ -199,10 +329,6 @@ function isMutableSpecifier(specifier: string): boolean {
   return value === '*' ||
     value.toLowerCase() === 'latest' ||
     /^(?:https?:|git\+|git:|github:|file:|link:|workspace:\*|workspace:\^|workspace:~)/i.test(value)
-}
-
-function parseWorkspaceRange(specifier: string): boolean {
-  return /^(?:workspace:|file:|link:)/i.test(specifier.trim())
 }
 
 function addFinding(
@@ -581,7 +707,7 @@ export function analyzeDependencyGraph(
     packages: group.length,
     directPackages: group.filter(pkg => pkg.direct).length,
     transitivePackages: group.filter(pkg => !pkg.direct).length,
-    unresolvedReferences: edges.filter(edge => edge.packageName.startsWith(name) && !edge.resolved).length,
+    unresolvedReferences: edges.filter(edge => moduleName(edge.packageName) === name && !edge.resolved).length,
   })).sort((a, b) => a.name.localeCompare(b.name))
 
   const duplicatePackageNames = [...packagesByName.values()].filter(group => new Set(group.map(pkg => pkg.version)).size > 1).length
@@ -603,6 +729,7 @@ export function analyzeDependencyGraph(
 
   return {
     root: input.root,
+    ...(options.revision ? { revision: options.revision } : {}),
     generatedAt: options.generatedAt ?? input.generatedAt ?? new Date().toISOString(),
     complete: diagnostics.length === 0 && unresolvedDirect === 0,
     counts,
@@ -656,5 +783,9 @@ export function compareDependencyGraphs(
       else downgraded.push({ name, from: oldVersion, to: newVersion })
     } else unchanged += 1
   }
-  return { added, removed, upgraded, downgraded, unchanged }
+  return {
+    ...(before.revision ? { beforeRevision: before.revision } : {}),
+    ...(after.revision ? { afterRevision: after.revision } : {}),
+    added, removed, upgraded, downgraded, unchanged,
+  }
 }
