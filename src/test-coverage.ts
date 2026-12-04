@@ -235,7 +235,7 @@ export function compareCoverageReports(before: CoverageReport, after: CoverageRe
       oldFile.metrics[name].total !== newFile.metrics[name].total ||
       oldFile.metrics[name].covered !== newFile.metrics[name].covered ||
       oldFile.metrics[name].skipped !== newFile.metrics[name].skipped)
-    const status = !oldFile ? 'added' : !newFile ? 'removed' : countsChanged ? 'changed' : 'unchanged'
+    const status: CoverageFileDelta['status'] = !oldFile ? 'added' : !newFile ? 'removed' : countsChanged ? 'changed' : 'unchanged'
     return { path, status, metrics }
   })
   return {
@@ -256,12 +256,17 @@ export function findCoverageScenarioGaps(
   rootDir?: string,
 ): CoverageScenarioGap[] {
   const discovered = new Set(discoveredTestFiles.map(path => normalizePath(path, rootDir)))
-  return scenarios.flatMap(scenario => {
+  const gaps: CoverageScenarioGap[] = []
+  for (const scenario of scenarios) {
     const linked = scenario.testFiles.map(path => normalizePath(path, rootDir)).filter(Boolean)
-    if (linked.length === 0) return [{ id: scenario.id, description: scenario.description, reason: 'no-test-linked' as const, missingTestFiles: [] }]
+    if (linked.length === 0) {
+      gaps.push({ id: scenario.id, description: scenario.description, reason: 'no-test-linked', missingTestFiles: [] })
+      continue
+    }
     const missingTestFiles = linked.filter(path => !discovered.has(path))
-    return missingTestFiles.length
-      ? [{ id: scenario.id, description: scenario.description, reason: 'linked-test-not-found' as const, missingTestFiles }]
-      : []
-  })
+    if (missingTestFiles.length > 0) {
+      gaps.push({ id: scenario.id, description: scenario.description, reason: 'linked-test-not-found', missingTestFiles })
+    }
+  }
+  return gaps
 }
