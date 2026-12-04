@@ -160,59 +160,47 @@ The implementation is on the feature branch; the Pull Request remains a draft an
 - `src/code-quality.ts` analyzes the TypeScript AST and emits per-function, per-file, and per-module metrics plus evidence-linked static findings and recommendations.
 - `tests/code-quality.spec.ts` contains nine tests for complexity, nesting, size thresholds, unsafe/suppressed patterns, possible duplication, syntax findings, deterministic output, and invalid inputs.
 - `scripts/analyze-code-quality.mjs` scans `src/` recursively and writes `test-results/code-quality-report.json`; `pnpm code-quality` runs it as part of `pnpm check`.
-- `src/dependency-intelligence.ts` builds a direct/transitive package graph, identifies version splits, cycles, unresolved paths and low-confidence possible unused dependencies, and compares inventories by revision.
-- `scripts/analyze-dependencies.mjs` reads the manifest and pnpm's lockfile-backed JSON tree, counts source imports, and writes `test-results/dependency-report.json`; `pnpm dependencies` runs it as part of `pnpm check`.
-- CI uploads coverage, raw JSON, the test-intelligence summary, and the code-quality report as a 14-day artifact, including hidden files.
+- `src/dependency-intelligence.ts` builds a direct/transitive package graph, separates peer requirements from the install graph, identifies version splits, unresolved paths, low-confidence possible unused dependencies and dependency cycles, and compares inventories by revision.
+- `scripts/analyze-dependencies.mjs` reads the manifest and pnpm's lockfile-backed JSON tree with peer-provider edges excluded, counts source imports, and writes `test-results/dependency-report.json`; `pnpm dependencies` runs it as part of `pnpm check`.
+- CI uploads coverage, raw JSON, the test-intelligence summary, the code-quality report, and the dependency report as a 14-day artifact, including hidden files.
 
 ## Measured coverage baseline
 
-The successful GitHub Actions run for revision `80ef32a9ba38c30824e0eb0f38a7a342f9867f55` on 2026-12-04 covered 112 files under `src/`.
+The successful GitHub Actions run for revision `81d271fda263423a3718cccdc0dd0f889d265c90` on 2026-12-04 covered 113 files under `src/`.
 
 | Metric | Covered | Total | Coverage |
 | --- | ---: | ---: | ---: |
-| Lines | 6,235 | 6,409 | 97.28% |
-| Statements | 8,330 | 8,831 | 94.32% |
-| Functions | 2,495 | 2,652 | 94.07% |
-| Branches | 6,613 | 7,666 | 86.26% |
+| Lines | 6,519 | 6,728 | 96.89% |
+| Statements | 8,659 | 9,218 | 93.93% |
+| Functions | 2,544 | 2,701 | 94.18% |
+| Branches | 6,878 | 8,019 | 85.77% |
 
-Selected directory-level results from that run:
-
-| Source area | Files | Lines | Statements | Functions | Branches |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `src/app/` | 38 | 97.31% | 94.42% | 94.16% | 87.58% |
-| `src/client/` | 25 | 95.05% | 92.32% | 88.72% | 82.97% |
-| `src/core/` | 15 | 99.71% | 98.08% | 99.62% | 92.68% |
-| `src/executor/` | 2 | 98.98% | 94.70% | 97.24% | 89.02% |
-| `src/infra/` | 5 | 98.65% | 97.29% | 95.24% | 89.34% |
-| `src/root/` | 11 | 96.19% | 92.91% | 97.61% | 85.96% |
-| `src/sources/` | 16 | 98.32% | 94.18% | 96.55% | 83.13% |
-
-Coverage for the new static analyzer itself was 94.00% lines, 89.60% statements, 98.14% functions, and 76.71% branches. Its untested branch paths remain candidates for additional tests.
+Coverage measures execution of code paths, not whether assertions are strong or behavior is correct. A lower percentage does not automatically prove a defect, and a high percentage does not guarantee that the code is defect-free.
 
 ## Measured automated test run
 
-The successful run for revision `80ef32a9ba38c30824e0eb0f38a7a342f9867f55` reported:
+The successful run for revision `81d271fda263423a3718cccdc0dd0f889d265c90` reported:
 
 | Dimension | Passed | Total | Failed/Pending/Todo |
 | --- | ---: | ---: | ---: |
-| Test cases | 1,224 | 1,224 | 0 |
-| Test files | 62 | 62 | 0 |
-| Nested Vitest suites | 138 | 138 | 0 |
+| Test cases | 1,239 | 1,239 | 0 |
+| Test files | 63 | 63 | 0 |
+| Nested Vitest suites | 140 | 140 | 0 |
 
 The summary was complete, marked successful, and contained zero diagnostics. File-result counts and nested Vitest suite counts are stored separately because they describe different levels of the report.
 
 ## Measured code quality baseline
 
-The same successful CI revision (`80ef32a9ba38c30824e0eb0f38a7a342f9867f55`) analyzed 112 source files and 16,754 lines.
+The same successful CI revision (`81d271fda263423a3718cccdc0dd0f889d265c90`) analyzed 113 source files and 17,607 lines.
 
 | Indicator | Result |
 | --- | ---: |
-| Weighted quality indicator | 82.50 / 100 |
-| Total review findings | 178 |
+| Weighted quality indicator | 79.47 / 100 |
+| Total review findings | 190 |
 | Critical | 0 |
-| High | 25 |
-| Medium | 89 |
-| Low | 62 |
+| High | 27 |
+| Medium | 98 |
+| Low | 63 |
 | Informational | 2 |
 
 Selected module indicators:
@@ -224,51 +212,36 @@ Selected module indicators:
 | `src/core/` | 15 | 89.92 |
 | `src/executor/` | 2 | 54.67 |
 | `src/infra/` | 5 | 97.13 |
-| `src/root/` | 11 | 67.30 |
+| `src/root/` | 12 | 53.12 |
 | `src/sources/` | 16 | 83.12 |
 
-The largest review signals include high decision complexity in functions such as `observe` in `src/app/retry-health.ts`, `answer` in `src/core/replies.ts`, and `pollThread` in `src/sources/feishu-loops.ts`. These findings identify candidates for human review; they do not prove defects. The overall and module indicators are weighted heuristics and must not be used as guarantees or as automatic release gates.
+These results are weighted static-analysis heuristics. They are review signals, not proof of defects, vulnerability status, or release readiness. No numeric quality threshold is used as an automatic release gate.
 
-Both push and Pull Request CI runs for the code-quality revision passed installation, typecheck, 1,224 tests, coverage collection, static code-quality analysis, build, and artifact upload. The artifact contained coverage HTML/JSON, raw Vitest JSON, the test-intelligence summary, and the code-quality report.
+## Measured dependency baseline
 
-This baseline describes the existing `dsh-superagent` research prototype, not a completed Marketplace Ads AI application. No numeric coverage or quality threshold has been introduced; thresholds should be considered only after scenario quality, rule calibration, and human review. The analyzers do not automatically rewrite, retry, delete, suppress, or weaken tests or source code, and they do not approve releases.
+The same successful CI run analyzed the pnpm lockfile-backed dependency tree and 113 source files.
 
-
-## Dependency Intelligence measured baseline
-
-The successful GitHub Actions run for revision `81d271fda263423a3718cccdc0dd0f889d265c90` on 2026-12-04 generated a dependency graph from `package.json` and the pnpm lockfile. It scanned 113 TypeScript/TSX source files and detected 30 package names in static source imports.
-
-| Graph measure | Result |
+| Dimension | Result |
 | --- | ---: |
-| Resolved package versions (nodes) | 297 |
-| Direct declarations | 62 |
-| Direct declarations resolved | 62 |
-| Transitive dependency edges | 426 |
-| Reachable package nodes | 297 |
+| Declared direct dependencies | 62 |
+| Resolved direct dependencies | 62 |
+| Resolved package nodes | 297 |
+| Reachable packages | 297 |
+| Transitive edges | 426 |
 | Unresolved required direct references | 0 |
 | Unresolved required transitive references | 0 |
-| Unresolved peer references | 0 |
+| Unresolved peer requirements | 0 |
 | Package names with multiple installed versions | 5 |
-| Additional installed versions in those groups | 5 |
+| Additional installed versions across those names | 5 |
+| Source files scanned for imports | 113 |
+| Packages with detected source imports | 30 |
 
-The analyzer produced nine review findings: **five medium** and **four low**, with no high or critical findings.
+The five version-split packages were `@deepseek-ai/cosmokit` (1.8.5 and 1.8.6-alpha.1), `js-tokens` (4.0.0 and 10.0.2), `negotiator` (0.6.4 and 1.1.0), `undici` (7.29.1 and 8.11.2), and `undici-types` (6.21.0 and 7.29.1). These are medium-severity review findings; they are not automatic instructions to deduplicate or upgrade.
 
-The five version-split findings were:
+Four development tools had no static import detected under `src/`: `@vitest/coverage-v8`, `jsdom`, `tsdown`, and `vitest`. This is a low-confidence signal only because test files, build scripts, configuration and command-line tooling can use packages outside application source imports.
 
-| Package | Installed versions |
-| --- | --- |
-| `@deepseek-ai/cosmokit` | `1.8.5`, `1.8.6-alpha.1` |
-| `js-tokens` | `4.0.0`, `10.0.2` |
-| `negotiator` | `0.6.4`, `1.1.0` |
-| `undici` | `7.29.1`, `8.11.2` |
-| `undici-types` | `6.21.0`, `7.29.1` |
+The dependency inventory supplied no timestamped registry evidence and did not query a package registry. Therefore this run makes no claims that any package is deprecated, unsupported, vulnerable, or behind the latest release. Peer-provider edges are excluded from the transitive installation graph and peer requirements are accounted separately to avoid reporting peer-contract relationships as ordinary dependency cycles.
 
-The four low-confidence static-import review signals were `@vitest/coverage-v8`, `jsdom`, `tsdown`, and `vitest`. The import scanner only examines `src/`; these packages may be used through tests, configuration, scripts, or build tooling. The result is not a recommendation to uninstall them.
+Both the push and Pull Request workflows for this revision passed locked installation, typecheck, all 1,239 tests, coverage collection, static code-quality analysis, dependency analysis, build, and report upload. The CI artifact contains coverage HTML/JSON, the raw Vitest report, the structured test summary, the code-quality report, and the dependency report.
 
-**Registry lifecycle checks were not performed.** The report contains zero timestamped registry-evidence items. Therefore it does not claim that any version is currently latest, deprecated, unsupported, vulnerable, or safe. The five version splits are observations of the lockfile, not proof that deduplication is possible or desirable.
-
-The dependency analyzer itself had 89.02% line, 85.01% statement, 100% function, and 75.07% branch coverage in this run. Its untested paths remain candidates for additional tests.
-
-The same successful revision passed both push and Pull Request CI: locked install, typecheck, 1,239 tests, coverage collection, code quality, dependency graph analysis, build, and report artifact upload. The resulting artifact includes `test-results/dependency-report.json`, alongside the coverage and test intelligence reports.
-
-This report describes the dependency tree of the `dsh-superagent` research prototype used as the host repository. It is not a Marketplace Ads AI production dependency inventory. No package was upgraded, removed, deduplicated, or otherwise changed by the analyzer.
+This baseline describes the existing `dsh-superagent` research prototype, not a completed Marketplace Ads AI application. The analyzers do not automatically rewrite, retry, delete, suppress, deduplicate, or upgrade tests or dependencies, and they do not approve releases.
