@@ -29,6 +29,7 @@ export interface DependencyDeclarationInput {
 export interface DependencyReferenceInput {
   name: string
   specifier: string
+  section?: DependencySection
   resolvedPackageId?: string | null
   optional?: boolean
 }
@@ -113,6 +114,7 @@ export interface DependencyGraphCounts {
   resolvedDirect: number
   unresolvedDirect: number
   unresolvedTransitive: number
+  unresolvedPeerReferences: number
   transitiveEdges: number
   resolvedPackages: number
   reachablePackages: number
@@ -250,6 +252,7 @@ export function buildDependencyAnalysisInput(
           specifier: validString(child?.specifier)
             ? child.specifier
             : validString(child?.version) ? child.version : '*',
+          section,
           ...(childId ? { resolvedPackageId: childId } : {}),
           optional: section === 'optionalDependencies' || child?.optional === true || asRecord(asRecord(reference.peerDependenciesMeta)?.[childName])?.optional === true,
         })
@@ -411,7 +414,7 @@ function getReachablePackages(
 function findCycles(edges: readonly DependencyEdge[]): string[][] {
   const adjacency = new Map<string, string[]>()
   for (const edge of edges) {
-    if (!edge.toId || edge.fromId === 'root') continue
+    if (!edge.toId || edge.fromId === 'root' || edge.section === 'peerDependencies') continue
     const targets = adjacency.get(edge.fromId) ?? []
     targets.push(edge.toId)
     adjacency.set(edge.fromId, targets)
@@ -586,18 +589,33 @@ export function analyzeDependencyGraph(
   }
 
   for (const edge of edges) {
-    if (!edge.resolved && !edge.optional && !(edge.fromId === 'root' && edge.section === 'peerDependencies')) {
+    if (edge.resolved || edge.optional) continue
+    if (edge.section === 'peerDependencies') {
+      // Root peer dependencies are contracts supplied by the host application,
+      // not packages that this project must install into its own graph.
+      if (edge.fromId === 'root') continue
       addFinding(findings, {
         packageName: edge.packageName,
-        severity: 'high',
-        category: 'resolution',
-        ruleId: 'unresolved-dependency',
-        message: `Dependency reference ${edge.packageName} could not be mapped to a resolved package`,
-        evidence: `${edge.fromId} -> ${edge.packageName} (${edge.specifier})`,
-        recommendation: 'Inspect the package-manager tree and lockfile before relying on this dependency path.',
+        severity: 'medium',
+        category: 'compatibility',
+        ruleId: 'unresolved-peer-dependency',
+        message: `Peer dependency contract ${edge.packageName} is not resolved in the package tree`,
+        evidence: `${edge.fromId} -> peer ${edge.packageName} (${edge.specifier})`,
+        recommendation: 'Verify that the host application provides a compatible peer version; do not treat this peer contract as a normal installed dependency.',
         confidence: 'high',
       })
+      continue
     }
+    addFinding(findings, {
+      packageName: edge.packageName,
+      severity: 'high',
+      category: 'resolution',
+      ruleId: 'unresolved-dependency',
+      message: `Dependency reference ${edge.packageName} could not be mapped to a resolved package`,
+      evidence: `${edge.fromId} -> ${edge.packageName} (${edge.specifier})`,
+      recommendation: 'Inspect the package-manager tree and lockfile before relying on this dependency path.',
+      confidence: 'high',
+    })
   }
 
   for (const edge of roots) {
@@ -744,12 +762,14 @@ export function analyzeDependencyGraph(
     return sum + Math.max(0, versions.size - 1)
   }, 0)
   const unresolvedDirect = roots.filter(edge => !edge.resolved && edge.section !== 'peerDependencies' && !edge.optional).length
-  const unresolvedTransitive = transitive.filter(edge => !edge.resolved && !edge.optional).length
+  const unresolvedTransitive = transitive.filter(edge => !edge.resolved && !edge.optional && edge.section !== 'peerDependencies').length
+  const unresolvedPeerReferences = edges.filter(edge => !edge.resolved && !edge.optional && edge.section === 'peerDependencies').length
   const counts: DependencyGraphCounts = {
     declaredDirect: input.declarations.length,
     resolvedDirect: roots.filter(edge => edge.resolved).length,
     unresolvedDirect,
     unresolvedTransitive,
+    unresolvedPeerReferences,
     transitiveEdges: transitive.length,
     resolvedPackages: nodes.length,
     reachablePackages: reachable.size,
