@@ -259,7 +259,7 @@ export function buildDependencyAnalysisInput(
             ? child.specifier
             : validString(child?.version) ? child.version : '*',
           ...(childId ? { resolvedPackageId: childId } : {}),
-          optional: section === 'optionalDependencies' || child?.optional === true || asRecord(reference.peerDependenciesMeta)?.[childName] === true,
+          optional: section === 'optionalDependencies' || child?.optional === true || asRecord(asRecord(reference.peerDependenciesMeta)?.[childName])?.optional === true,
         })
       }
     }
@@ -479,11 +479,18 @@ export function analyzeDependencyGraph(
 ): DependencyAnalysisReport {
   const diagnostics = validateInput(input)
   const packageById = new Map(input.packages.map(pkg => [pkg.id, pkg]))
-  const directByName = new Map<string, DependencyDeclarationInput[]>()
+  const directByPackageId = new Map<string, DependencyDeclarationInput[]>()
+  const unresolvedDirectByName = new Map<string, DependencyDeclarationInput[]>()
   for (const declaration of input.declarations) {
-    const declarations = directByName.get(declaration.name) ?? []
-    declarations.push(declaration)
-    directByName.set(declaration.name, declarations)
+    if (declaration.resolvedPackageId) {
+      const declarations = directByPackageId.get(declaration.resolvedPackageId) ?? []
+      declarations.push(declaration)
+      directByPackageId.set(declaration.resolvedPackageId, declarations)
+    } else {
+      const declarations = unresolvedDirectByName.get(declaration.name) ?? []
+      declarations.push(declaration)
+      unresolvedDirectByName.set(declaration.name, declarations)
+    }
   }
 
   const edges: DependencyEdge[] = []
@@ -540,7 +547,7 @@ export function analyzeDependencyGraph(
   }
   const staticImports = input.staticImports ?? {}
   const nodes: DependencyPackageNode[] = input.packages.map(pkg => {
-    const declarations = directByName.get(pkg.name) ?? []
+    const declarations = directByPackageId.get(pkg.id) ?? unresolvedDirectByName.get(pkg.name) ?? []
     const directSections = [...new Set(declarations.map(declaration => declaration.section))]
     const pkgDependents = [...(dependents.get(pkg.id) ?? new Set<string>())].sort()
     return {
