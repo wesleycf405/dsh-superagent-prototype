@@ -134,7 +134,7 @@ The Code Quality Intelligence Engine performs deterministic static analysis over
 
 Findings are grouped by source module and include location, evidence, severity, confidence, and a recommendation. Possible duplicate blocks use low confidence and are review prompts, not confirmed duplication. Quality scores are explainable weighted indicators; they are not proof of correctness, security, maintainability, or release readiness.
 
-The repository runner `scripts/analyze-code-quality.mjs` scans `src/` recursively and writes `test-results/code-quality-report.json`. `pnpm code-quality` executes it, and `pnpm check` now runs it after the complete test and coverage flow. A low score or static finding does not by itself fail CI; failure to complete analysis does.
+The repository runner `scripts/analyze-code-quality.mjs` scans `src/` recursively and writes `test-results/code-quality-report.json`. `pnpm code-quality` executes it, and `pnpm check` runs it after the complete test and coverage flow and before the build. The report is uploaded as part of the same 14-day CI artifact. A low score or static finding does not by itself fail CI; failure to complete analysis does.
 
 ## Current implementation state
 
@@ -145,48 +145,76 @@ The implementation is on the feature branch; the Pull Request remains a draft an
 - `src/test-coverage.ts` validates and aggregates coverage summaries, maps files to configured modules, compares revisions, identifies missing scenario links, and ranks uncovered files by explainable risk signals.
 - `src/test-intelligence.ts` parses Vitest JSON reports, keeps file-level results separate from nested suite counts, validates totals and statuses, compares complete runs for regressions/resolved failures, and detects potentially flaky tests only when a test has both passing and failing outcomes across at least the configured number of complete runs.
 - `scripts/run-tests-with-intelligence.mjs` removes stale report output, runs Vitest with coverage, writes `test-results/intelligence-summary.json`, and preserves the test process exit code. A report can be created for a failed test run, but that run still fails CI.
-- CI uploads coverage, raw JSON, and the structured summary as a 14-day artifact, including hidden files.
+- `src/code-quality.ts` analyzes the TypeScript AST and emits per-function, per-file, and per-module metrics plus evidence-linked static findings and recommendations.
+- `tests/code-quality.spec.ts` contains nine tests for complexity, nesting, size thresholds, unsafe/suppressed patterns, possible duplication, syntax findings, deterministic output, and invalid inputs.
+- `scripts/analyze-code-quality.mjs` scans `src/` recursively and writes `test-results/code-quality-report.json`; `pnpm code-quality` runs it as part of `pnpm check`.
+- CI uploads coverage, raw JSON, the test-intelligence summary, and the code-quality report as a 14-day artifact, including hidden files.
 
 ## Measured coverage baseline
 
-The latest successful GitHub Actions run used revision `ee59c10e2656fb49d2492020d284044efe295e63` on 2026-12-04. Coverage included 111 files under `src/`.
+The successful GitHub Actions run for revision `80ef32a9ba38c30824e0eb0f38a7a342f9867f55` on 2026-12-04 covered 112 files under `src/`.
 
 | Metric | Covered | Total | Coverage |
 | --- | ---: | ---: | ---: |
-| Lines | 6,047 | 6,209 | 97.39% |
-| Statements | 8,106 | 8,581 | 94.46% |
-| Functions | 2,442 | 2,598 | 93.99% |
-| Branches | 6,468 | 7,477 | 86.50% |
+| Lines | 6,235 | 6,409 | 97.28% |
+| Statements | 8,330 | 8,831 | 94.32% |
+| Functions | 2,495 | 2,652 | 94.07% |
+| Branches | 6,613 | 7,666 | 86.26% |
 
-Selected directory-level results from the same run:
+Selected directory-level results from that run:
 
 | Source area | Files | Lines | Statements | Functions | Branches |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `src/core/` | 15 | 99.71% | 98.08% | 99.62% | 92.68% |
 | `src/app/` | 38 | 97.31% | 94.42% | 94.16% | 87.58% |
 | `src/client/` | 25 | 95.05% | 92.32% | 88.72% | 82.97% |
-| `src/sources/` | 16 | 98.32% | 94.18% | 96.55% | 83.13% |
+| `src/core/` | 15 | 99.71% | 98.08% | 99.62% | 92.68% |
+| `src/executor/` | 2 | 98.98% | 94.70% | 97.24% | 89.02% |
 | `src/infra/` | 5 | 98.65% | 97.29% | 95.24% | 89.34% |
+| `src/root/` | 11 | 96.19% | 92.91% | 97.61% | 85.96% |
+| `src/sources/` | 16 | 98.32% | 94.18% | 96.55% | 83.13% |
 
-The coverage analyzers measured:
-
-| Module | Lines | Statements | Functions | Branches |
-| --- | ---: | ---: | ---: | ---: |
-| `src/test-coverage.ts` | 97.79% | 93.75% | 100.00% | 85.52% |
-| `src/test-intelligence.ts` | 91.79% | 89.80% | 97.29% | 87.36% |
+Coverage for the new static analyzer itself was 94.00% lines, 89.60% statements, 98.14% functions, and 76.71% branches. Its untested branch paths remain candidates for additional tests.
 
 ## Measured automated test run
 
-The successful run for the same revision reported:
+The successful run for revision `80ef32a9ba38c30824e0eb0f38a7a342f9867f55` reported:
 
 | Dimension | Passed | Total | Failed/Pending/Todo |
 | --- | ---: | ---: | ---: |
-| Test cases | 1,215 | 1,215 | 0 |
-| Test files | 61 | 61 | 0 |
-| Nested Vitest suites | 136 | 136 | 0 |
+| Test cases | 1,224 | 1,224 | 0 |
+| Test files | 62 | 62 | 0 |
+| Nested Vitest suites | 138 | 138 | 0 |
 
-The summary was complete, marked successful, and contained zero diagnostics. File-result counts and nested Vitest suite counts are intentionally stored separately because they describe different levels of the report.
+The summary was complete, marked successful, and contained zero diagnostics. File-result counts and nested Vitest suite counts are stored separately because they describe different levels of the report.
 
-The JSON reporter output, structured intelligence summary, and coverage HTML/JSON reports were uploaded in artifact `test-coverage-ee59c10e2656fb49d2492020d284044efe295e63` from the successful CI run. Both the push and Pull Request workflow runs passed installation, typecheck, tests with coverage, build, and artifact upload.
+## Measured code quality baseline
 
-This baseline describes the existing `dsh-superagent` research prototype, not a completed Marketplace Ads AI application. No numeric coverage threshold has been introduced; a threshold should be chosen only after scenario quality and risk are reviewed. The analyzer does not automatically retry, delete, suppress, or weaken tests, and it does not make release approval decisions on its own.
+The same successful CI revision (`80ef32a9ba38c30824e0eb0f38a7a342f9867f55`) analyzed 112 source files and 16,754 lines.
+
+| Indicator | Result |
+| --- | ---: |
+| Weighted quality indicator | 82.50 / 100 |
+| Total review findings | 178 |
+| Critical | 0 |
+| High | 25 |
+| Medium | 89 |
+| Low | 62 |
+| Informational | 2 |
+
+Selected module indicators:
+
+| Source area | Files | Weighted indicator |
+| --- | ---: | ---: |
+| `src/app/` | 38 | 83.22 |
+| `src/client/` | 25 | 89.34 |
+| `src/core/` | 15 | 89.92 |
+| `src/executor/` | 2 | 54.67 |
+| `src/infra/` | 5 | 97.13 |
+| `src/root/` | 11 | 67.30 |
+| `src/sources/` | 16 | 83.12 |
+
+The largest review signals include high decision complexity in functions such as `observe` in `src/app/retry-health.ts`, `answer` in `src/core/replies.ts`, and `pollThread` in `src/sources/feishu-loops.ts`. These findings identify candidates for human review; they do not prove defects. The overall and module indicators are weighted heuristics and must not be used as guarantees or as automatic release gates.
+
+Both push and Pull Request CI runs for this revision passed installation, typecheck, all 1,224 tests, coverage collection, static code-quality analysis, build, and artifact upload. The artifact contains coverage HTML/JSON, raw Vitest JSON, the test-intelligence summary, and the code-quality report.
+
+This baseline describes the existing `dsh-superagent` research prototype, not a completed Marketplace Ads AI application. No numeric coverage or quality threshold has been introduced; thresholds should be considered only after scenario quality, rule calibration, and human review. The analyzers do not automatically rewrite, retry, delete, suppress, or weaken tests or source code, and they do not approve releases.
