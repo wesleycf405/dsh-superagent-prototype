@@ -102,9 +102,9 @@ Never report an overall percentage without identifying the measured scope and ex
 ## Delivery sequence
 
 1. Inventory current test and source files and establish an explicit mapping.
-2. Verify the repository's installed Vitest coverage provider and lockfile before adding dependencies.
-3. Add coverage collection with a reproducible command and machine-readable output.
-4. Generate baseline reports and verify exclusions.
+2. Verify the repository's installed Vitest coverage provider and lockfile before adding dependencies. **Done:** V8 provider is pinned to the same 4.1.8 version as Vitest.
+3. Add coverage collection with a reproducible command and machine-readable output. **Configured:** `pnpm test:coverage` uses V8 and writes text, JSON summary, and HTML reports to `coverage/`.
+4. Generate and review a baseline report, confirm all source files are included, and inspect exclusions. **Pending CI verification.**
 5. Add scenario-to-test mapping and risk-based gap reporting.
 6. Add trend comparison and reviewable recommendations.
 7. Integrate reports into change-impact and release workflows after the standalone reports are reliable.
@@ -122,4 +122,12 @@ Never report an overall percentage without identifying the measured scope and ex
 
 ## Current implementation state
 
-This repository change adds the design specification only. No coverage provider has been installed or configured, no test coverage has been measured, and no CI/release gate has been changed. Those implementation steps require inspection of the lockfile, source/test inventory, and available CI environment first.
+The first implementation slice is now present on the feature branch:
+
+- `@vitest/coverage-v8` is a pinned development dependency at 4.1.8, matching the repository's Vitest version; the manifest and pnpm lockfile were generated together.
+- Vitest is configured to include TypeScript and TSX files under `src/` and emit text, JSON-summary, and HTML reports into the ignored `coverage/` directory.
+- `pnpm test:coverage` is part of `pnpm check`, so the standard check runs typecheck, the complete test suite with coverage collection, and the build.
+- CI uploads the generated coverage folder as a 14-day artifact when the JSON summary exists.
+- The pure report analyzer and six tests are present.
+
+The initial CI run with the new coverage configuration must still verify that the actual Vitest report is produced and inspect its measured baseline. No numeric coverage threshold has been introduced; a threshold should be chosen only after the baseline and scenario quality are reviewed. The temporary lockfile-generation workflow is removed after its one-time task.
