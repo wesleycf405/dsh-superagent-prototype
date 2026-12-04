@@ -82,7 +82,7 @@ function countImportsByPackage(files) {
 
 function runPnpmList() {
   const command = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
-  const result = spawnSync(command, ['list', '--json', '--long', '--depth', 'Infinity', '--lockfile-only'], {
+  const result = spawnSync(command, ['list', '--json', '--long', '--depth', 'Infinity', '--lockfile-only', '--exclude-peers'], {
     cwd: root,
     env: process.env,
     encoding: 'utf8',
