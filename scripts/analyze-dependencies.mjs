@@ -47,7 +47,7 @@ function countImportsByPackage(files) {
     const names = new Set()
 
     const addSpecifier = value => {
-      if (!ts.isStringLiteralLike(value) && !ts.isNoSubstitutionTemplateLiteral(value)) return
+      if (!value || (!ts.isStringLiteralLike(value) && !ts.isNoSubstitutionTemplateLiteral(value))) return
       const name = packageNameFromSpecifier(value.text)
       if (name) names.add(name)
     }
@@ -82,7 +82,7 @@ function countImportsByPackage(files) {
 
 function runPnpmList() {
   const command = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
-  const result = spawnSync(command, ['list', '--json', '--depth', 'Infinity', '--lockfile-only'], {
+  const result = spawnSync(command, ['list', '--json', '--long', '--depth', 'Infinity', '--lockfile-only'], {
     cwd: root,
     env: process.env,
     encoding: 'utf8',
