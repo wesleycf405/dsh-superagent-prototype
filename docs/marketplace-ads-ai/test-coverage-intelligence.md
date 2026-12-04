@@ -128,6 +128,14 @@ Never report an overall percentage without identifying the measured scope and ex
 - The implementation's own parsing, aggregation, comparison, and reporting logic has tests.
 - Baseline and current reports can be compared without silently mixing incompatible configurations.
 
+## Code Quality Intelligence Engine
+
+The Code Quality Intelligence Engine performs deterministic static analysis over an explicit set of TypeScript/TSX source files using the TypeScript AST. It measures file/function size, cyclomatic complexity, nesting, parameter count, explicit `any`, non-null assertions, suppressions, console/debugger calls, follow-up markers, and possible repeated blocks.
+
+Findings are grouped by source module and include location, evidence, severity, confidence, and a recommendation. Possible duplicate blocks use low confidence and are review prompts, not confirmed duplication. Quality scores are explainable weighted indicators; they are not proof of correctness, security, maintainability, or release readiness.
+
+The repository runner `scripts/analyze-code-quality.mjs` scans `src/` recursively and writes `test-results/code-quality-report.json`. `pnpm code-quality` executes it, and `pnpm check` now runs it after the complete test and coverage flow. A low score or static finding does not by itself fail CI; failure to complete analysis does.
+
 ## Current implementation state
 
 The implementation is on the feature branch; the Pull Request remains a draft and has not been merged into `main`.
