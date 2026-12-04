@@ -207,19 +207,11 @@ export function buildDependencyAnalysisInput(
     }
   }
 
-  const directMaps = [
-    asRecord(root.dependencies),
-    asRecord(root.devDependencies),
-    asRecord(root.optionalDependencies),
-    asRecord(root.peerDependencies),
-  ].filter((value): value is Record<string, unknown> => value !== null)
-  const rootReference = (name: string): Record<string, unknown> | null => {
-    for (const map of directMaps) {
-      const reference = asRecord(map[name])
-      if (reference) return reference
-    }
-    return null
-  }
+  const rootMaps = new Map<DependencySection, Record<string, unknown> | null>(
+    SECTIONS.map(section => [section, asRecord(root[section])]),
+  )
+  const rootReference = (name: string, section: DependencySection): Record<string, unknown> | null =>
+    asRecord(rootMaps.get(section)?.[name])
 
   const packages = new Map<string, DependencyPackageInput>()
   const active = new Set<string>()
@@ -268,7 +260,7 @@ export function buildDependencyAnalysisInput(
   }
 
   for (const declaration of declarations) {
-    const reference = rootReference(declaration.name)
+    const reference = rootReference(declaration.name, declaration.section)
     const packageId = reference ? addReference(declaration.name, reference) : null
     if (packageId) declaration.resolvedPackageId = packageId
   }
