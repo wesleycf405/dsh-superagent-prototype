@@ -408,7 +408,7 @@ export function detectPotentiallyFlakyTests(
       passedRuns: entry.statuses.filter(status => status === 'passed').length,
       failedRuns: entry.statuses.filter(status => status === 'failed').length,
       statuses: entry.statuses,
-      assessment: 'potentially-flaky',
+      assessment: 'potentially-flaky' as const,
       reason: 'This test passed in some complete runs and failed in others; inspect environment sensitivity and shared state.',
     }))
     .sort((a, b) => b.failedRuns - a.failedRuns || a.file.localeCompare(b.file) || a.fullName.localeCompare(b.fullName))
