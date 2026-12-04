@@ -128,7 +128,10 @@ The first implementation slice is now present on the feature branch:
 - Vitest is configured to include TypeScript and TSX files under `src/` and emit text, JSON-summary, and HTML reports into the ignored `coverage/` directory.
 - `pnpm test:coverage` is part of `pnpm check`, so the standard check runs typecheck, the complete test suite with coverage collection, and the build.
 - CI uploads the generated coverage folder as a 14-day artifact when the JSON summary exists.
-- The pure report analyzer and six tests are present.
+- The pure coverage report analyzer and risk prioritizer are present.
+- The Automated Test Intelligence Engine parses Vitest's JSON reporter output, summarizes test and suite results, compares revisions, and flags potentially flaky tests only after mixed outcomes across multiple complete runs.
+- `pnpm test:coverage` now invokes `scripts/run-tests-with-intelligence.mjs`: it clears stale output, runs Vitest, creates `.vitest/intelligence-summary.json` even after test failures when the JSON reporter output exists, and preserves the Vitest exit code.
+- CI preserves the regular terminal/GitHub Actions reporters and uploads `.vitest/` together with `coverage/`.
 
 ## Measured baseline
 
@@ -155,4 +158,4 @@ The new `src/test-coverage.ts` analyzer itself measured 100% line coverage, 94.7
 
 The full text, JSON-summary, and HTML outputs were uploaded as the GitHub Actions artifact `test-coverage-e4e08695e2ca2ade0a9f18b31d7539ecec0ea103`, with a 14-day retention period. The CI run completed successfully, including the locked install, typecheck, coverage-enabled test suite, and build.
 
-This baseline describes the existing `dsh-superagent` host repository, not a completed Marketplace Ads AI application. No numeric coverage threshold has been introduced; a threshold should be chosen only after scenario quality and risk are reviewed. The one-time lockfile-generation workflow was removed after the dependency and lockfile were committed.
+This baseline describes the existing `dsh-superagent` host repository, not a completed Marketplace Ads AI application. No numeric coverage threshold has been introduced; a threshold should be chosen only after scenario quality and risk are reviewed. The one-time lockfile-generation workflow was removed after the dependency and lockfile were committed. The test-run report is retained in the `.vitest/` artifact directory; no automatic retries, test deletions, or silent changes to test behavior are performed by this analyzer.
