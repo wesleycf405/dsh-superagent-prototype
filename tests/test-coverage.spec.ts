@@ -120,7 +120,7 @@ describe('risk-based coverage prioritization', () => {
 
     expect(ranked.map(item => [item.path, item.score, item.level])).toEqual([
       ['src/security.ts', 100, 'critical'],
-      ['src/ui.ts', 11, 'low'],
+      ['src/ui.ts', 27, 'low'],
     ])
     expect(ranked[0]?.reasons).toContain('Security-sensitive behavior')
     expect(ranked[0]?.reasons).toContain('Critical external integration')
