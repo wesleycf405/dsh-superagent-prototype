@@ -164,20 +164,21 @@ try {
   let comparison = null
   const baseManifestText = readGitFile(baseRevision, 'package.json')
   const baseWorkflow = readGitFile(baseRevision, '.github/workflows/ci.yml')
-  if (baseManifestText && baseWorkflow) {
+  if (baseManifestText) {
     try {
       const baseManifest = parseManifest(baseManifestText, 'Base')
       baseline = analyzeVersionInventory({
         ...(baseRevision ? { revision: baseRevision } : {}),
         generatedAt,
-        records: buildRecords(baseManifest, baseWorkflow, null, null),
+        records: buildRecords(baseManifest, baseWorkflow ?? '', null, null),
       })
       comparison = compareVersionInventories(baseline, current)
     } catch (error) {
       console.warn('[versions] Baseline comparison unavailable: ' + (error instanceof Error ? error.message : String(error)))
     }
+    if (!baseWorkflow) console.warn('[versions] Base CI workflow is unavailable; comparing manifest declarations only.')
   } else {
-    console.warn('[versions] Base package/workflow files are unavailable; reporting the current inventory only.')
+    console.warn('[versions] Base package manifest is unavailable; reporting the current inventory only.')
   }
 
   await mkdir(resolve(root, 'test-results'), { recursive: true })
@@ -187,6 +188,7 @@ try {
     registryQueried: false,
     generatedAt,
     baselineAvailable: baseline !== null,
+    baselineWorkflowAvailable: Boolean(baseWorkflow),
     baseline,
     current,
     comparison,
