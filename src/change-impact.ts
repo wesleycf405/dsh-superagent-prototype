@@ -186,6 +186,7 @@ function coveragePercentage(evidence: ChangeImpactCoverageEvidence | undefined):
   const value = lines !== null && branches !== null
     ? lines * 0.7 + branches * 0.3
     : lines ?? branches
+  if (value === null) return null
   return Math.round(value * 100) / 100
 }
 
