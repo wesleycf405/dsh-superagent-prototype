@@ -148,6 +148,14 @@ Registry lifecycle claims are not inferred from the lockfile. Deprecation, suppo
 
 The runner `scripts/analyze-dependencies.mjs` reads `package.json`, runs `pnpm list --json --long --depth Infinity --lockfile-only --exclude-peers` without installing or updating packages, extracts import usage from TypeScript/TSX files under `src/`, and writes `test-results/dependency-report.json`. Peer requirements declared by the project are recorded separately from the transitive install graph, avoiding false cycle findings from peer-provider links. `pnpm dependencies` runs this analysis, and `pnpm check` executes it before the build. Incomplete required dependency resolution fails the analysis; low-confidence usage signals do not.
 
+## Version Intelligence Engine
+
+The Version Intelligence Engine records the Node.js and pnpm versions pinned by CI, the versions observed during the run, the Node.js engine declaration, and each direct dependency's manifest specifier and lockfile-resolved version. It compares the base and current manifests and workflow pins so reviewers can see when project version choices changed.
+
+When a historical resolved package inventory is unavailable, the comparison marks that item incomparable instead of guessing. The engine does not query a package registry, judge whether a release is current or supported, or make vulnerability claims.
+
+The runner `scripts/analyze-versions.mjs` reads the current manifest, CI workflow and dependency report, then writes `test-results/version-intelligence-report.json`. `pnpm versions` runs it after dependency and change-impact analysis in `pnpm check`; the existing CI artifact upload includes the report.
+
 ## Change Impact Intelligence Engine
 
 The Change Impact Intelligence Engine compares two Git revisions, follows a reverse graph of statically resolved TypeScript/JavaScript imports, and reports source files, modules, and test files affected by the changed paths. It ranks changed files using line-count change, dependent-file count, measured line/branch coverage, and explicitly configured critical paths.
@@ -172,7 +180,9 @@ The implementation is on the feature branch; the Pull Request remains a draft an
 - `src/change-impact.ts` follows reverse static import edges from changed paths, ranks direct and dependent files using diff size, coverage evidence, fan-out, and configured critical paths, and groups affected modules and test targets.
 - `tests/change-impact.spec.ts` covers reverse-import traversal, test suggestions, critical paths, coverage signals, fan-out, cycles, normalization, and invalid inputs.
 - `scripts/analyze-change-impact.mjs` compares the configured base/head revisions, scans `src/` and `tests/`, reads coverage evidence, and writes `test-results/change-impact-report.json`; `pnpm change-impact` runs it as part of `pnpm check`.
-- CI uploads coverage, raw JSON, the test-intelligence summary, the code-quality report, the dependency report, and the change-impact report as a 14-day artifact, including hidden files.
+- `src/version-intelligence.ts` compares configured and observed runtime/tool versions and direct dependency declarations; historical resolved versions without evidence are reported as incomparable.
+- `scripts/analyze-versions.mjs` reads the current CI pins, Node.js/pnpm runtime, and dependency inventory, compares base and current manifests/workflow pins, and writes `test-results/version-intelligence-report.json`; `pnpm versions` runs as part of `pnpm check`.
+- CI uploads coverage, raw JSON, the test-intelligence summary, the code-quality report, the dependency report, the change-impact report, and the version-intelligence report as a 14-day artifact, including hidden files.
 
 ## Measured change-impact report
 
