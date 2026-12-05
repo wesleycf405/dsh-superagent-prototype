@@ -117,7 +117,7 @@ Never report an overall percentage without identifying the measured scope and ex
 4. Generate and review a baseline report, confirm all source files are included, and inspect exclusions. **Done for the current host-repository revision; future revisions should produce comparable snapshots.**
 5. Add scenario-to-test mapping and risk-based gap reporting.
 6. Add trend comparison and reviewable recommendations.
-7. Integrate reports into change-impact and release workflows after the standalone reports are reliable.
+7. Connect coverage, dependency, and test signals to change-impact and release workflows. **Configured:** the initial change-impact report is part of `pnpm check`; release policy integration remains future work.
 
 ## Acceptance criteria
 
@@ -148,6 +148,13 @@ Registry lifecycle claims are not inferred from the lockfile. Deprecation, suppo
 
 The runner `scripts/analyze-dependencies.mjs` reads `package.json`, runs `pnpm list --json --long --depth Infinity --lockfile-only --exclude-peers` without installing or updating packages, extracts import usage from TypeScript/TSX files under `src/`, and writes `test-results/dependency-report.json`. Peer requirements declared by the project are recorded separately from the transitive install graph, avoiding false cycle findings from peer-provider links. `pnpm dependencies` runs this analysis, and `pnpm check` executes it before the build. Incomplete required dependency resolution fails the analysis; low-confidence usage signals do not.
 
+## Change Impact Intelligence Engine
+
+The Change Impact Intelligence Engine compares two Git revisions, follows a reverse graph of statically resolved TypeScript/JavaScript imports, and reports source files, modules, and test files affected by the changed paths. It ranks changed files using line-count change, dependent-file count, measured line/branch coverage, and explicitly configured critical paths.
+
+The report includes prioritized test targets, module summaries, evidence-linked review findings, and revision metadata. Scores and findings are review aids only: they do not claim that every runtime dependency was discovered, and they do not block a release based on a numeric score. Dynamic imports, unresolved aliases, generated code, and test relationships not expressed through static imports may be missed. The runner reads coverage evidence when available and never changes or automatically runs a selected subset of tests.
+
+`scripts/analyze-change-impact.mjs` compares `CHANGE_IMPACT_BASE_SHA` and `CHANGE_IMPACT_HEAD_SHA`, scans `src/` and `tests/`, and writes `test-results/change-impact-report.json`. `pnpm change-impact` runs it directly; `pnpm check` runs it after dependency analysis and before the build. CI fetches complete Git history so the compared revisions are available and uploads the report with the existing 14-day test artifact.
 ## Current implementation state
 
 The implementation is on the feature branch; the Pull Request remains a draft and has not been merged into `main`.

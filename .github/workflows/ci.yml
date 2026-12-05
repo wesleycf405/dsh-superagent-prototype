@@ -24,6 +24,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
@@ -41,6 +43,9 @@ jobs:
 
       - name: Run project checks
         run: pnpm check
+        env:
+          CHANGE_IMPACT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CHANGE_IMPACT_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Upload test and coverage reports
         if: always() && (hashFiles('coverage/coverage-summary.json') != '' || hashFiles('.vitest/json/output.json') != '')
