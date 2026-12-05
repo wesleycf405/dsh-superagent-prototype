@@ -169,7 +169,23 @@ The implementation is on the feature branch; the Pull Request remains a draft an
 - `scripts/analyze-code-quality.mjs` scans `src/` recursively and writes `test-results/code-quality-report.json`; `pnpm code-quality` runs it as part of `pnpm check`.
 - `src/dependency-intelligence.ts` builds a direct/transitive package graph, separates peer requirements from the install graph, identifies version splits, unresolved paths, low-confidence possible unused dependencies and dependency cycles, and compares inventories by revision.
 - `scripts/analyze-dependencies.mjs` reads the manifest and pnpm's lockfile-backed JSON tree with peer-provider edges excluded, counts source imports, and writes `test-results/dependency-report.json`; `pnpm dependencies` runs it as part of `pnpm check`.
-- CI uploads coverage, raw JSON, the test-intelligence summary, the code-quality report, and the dependency report as a 14-day artifact, including hidden files.
+- `src/change-impact.ts` follows reverse static import edges from changed paths, ranks direct and dependent files using diff size, coverage evidence, fan-out, and configured critical paths, and groups affected modules and test targets.
+- `tests/change-impact.spec.ts` covers reverse-import traversal, test suggestions, critical paths, coverage signals, fan-out, cycles, normalization, and invalid inputs.
+- `scripts/analyze-change-impact.mjs` compares the configured base/head revisions, scans `src/` and `tests/`, reads coverage evidence, and writes `test-results/change-impact-report.json`; `pnpm change-impact` runs it as part of `pnpm check`.
+- CI uploads coverage, raw JSON, the test-intelligence summary, the code-quality report, the dependency report, and the change-impact report as a 14-day artifact, including hidden files.
+
+## Measured change-impact report
+
+The successful Pull Request CI run [47558006952](https://github.com/wesleycf405/dsh-superagent-prototype/actions/runs/47558006952) for revision `f83660cc4d40deb1013a7270b0729d4940607465` compared the feature branch with its base and reported:
+
+| Measure | Result |
+| --- | ---: |
+| Changed files | 23 |
+| Impacted files | 142 |
+| Suggested test files | 50 |
+| Impacted modules | 12 |
+
+These counts come from static imports and the configured module map. Suggested tests are reviewable targets; the runner does not select or execute only those tests. Dynamic imports and relationships not represented in the scanned source graph may be missed.
 
 ## Measured coverage baseline
 
