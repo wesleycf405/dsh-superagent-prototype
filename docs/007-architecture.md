@@ -297,6 +297,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `src/dependency-intelligence.ts` | Normalizes pnpm dependency trees; models direct and transitive dependency edges; reports unresolved references, duplicate versions, mutable specifiers, possible unused direct packages and cycles; compares revisions and evaluates timestamped registry evidence |
 | `src/change-impact.ts` | Ranks changed paths using a reverse static-import graph, coverage evidence and configured critical paths; groups affected modules, suggests tests to run, and emits review findings without acting as a release gate |
 | `src/version-intelligence.ts` | Records workflow and runtime pins, package-manager declarations, direct dependency versions and baseline changes; marks unavailable historical resolutions as incomparable |
+| `src/documentation-intelligence.ts` | Validates internal Markdown links and heading fragments, indexes document links and reports stale targets without editing documentation |
 | `src/deployment.ts` | The plugin `Config` and `Machine`; `resolveDeployment` and `resolveFeishuBot` read the repository and the accounts from the Source settings, each CLI run as Executor shells run it; `SETUP_FIELDS` lists the Source fields setup reads. The code names no person, account or organization |
 | `src/setup.ts` | Setup problems: `SetupError`, with a code, the place that fixes it and the English text the log, the main Session and the panel share |
 | `src/policy.ts` | The Policy: the settings schemas by block, the Policy version, the gate and Mandate revalidation |

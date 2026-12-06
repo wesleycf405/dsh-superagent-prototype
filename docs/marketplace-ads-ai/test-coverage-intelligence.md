@@ -156,6 +156,14 @@ When a historical resolved package inventory is unavailable, the comparison mark
 
 The runner `scripts/analyze-versions.mjs` reads the current manifest, CI workflow and dependency report, then writes `test-results/version-intelligence-report.json`. `pnpm versions` runs it after dependency and change-impact analysis in `pnpm check`; the existing CI artifact upload includes the report.
 
+## Documentation Intelligence Engine
+
+The Documentation Intelligence Engine indexes Markdown documents and checks repository-local inline links to files and heading fragments. It reports broken paths and missing headings with the source document and target, while treating external links and deliberate template links separately.
+
+The report measures link integrity only. It does not decide whether a document is complete, accurate, or current, and it does not rewrite files. Findings are review prompts rather than release gates.
+
+The runner `scripts/analyze-documentation.mjs` scans tracked project Markdown and writes `test-results/documentation-report.json`. `pnpm docs` runs the analysis in `pnpm check`; the existing CI artifact upload makes the report available alongside the other engineering reports.
+
 ## Change Impact Intelligence Engine
 
 The Change Impact Intelligence Engine compares two Git revisions, follows a reverse graph of statically resolved TypeScript/JavaScript imports, and reports source files, modules, and test files affected by the changed paths. It ranks changed files using line-count change, dependent-file count, measured line/branch coverage, and explicitly configured critical paths.
@@ -182,7 +190,9 @@ The implementation is on the feature branch; the Pull Request remains a draft an
 - `scripts/analyze-change-impact.mjs` compares the configured base/head revisions, scans `src/` and `tests/`, reads coverage evidence, and writes `test-results/change-impact-report.json`; `pnpm change-impact` runs it as part of `pnpm check`.
 - `src/version-intelligence.ts` compares configured and observed runtime/tool versions and direct dependency declarations; historical resolved versions without evidence are reported as incomparable.
 - `scripts/analyze-versions.mjs` reads the current CI pins, Node.js/pnpm runtime, and dependency inventory, compares base and current manifests/workflow pins, and writes `test-results/version-intelligence-report.json`; `pnpm versions` runs as part of `pnpm check`.
-- CI uploads coverage, raw JSON, the test-intelligence summary, the code-quality report, the dependency report, the change-impact report, and the version-intelligence report as a 14-day artifact, including hidden files.
+- `src/documentation-intelligence.ts` inventories Markdown links and validates local file targets and heading fragments, keeping external and placeholder links distinct.
+- `scripts/analyze-documentation.mjs` scans repository Markdown and writes `test-results/documentation-report.json`; `pnpm docs` runs it as part of `pnpm check`.
+- CI uploads coverage, raw JSON, the test-intelligence summary, the code-quality report, the dependency report, the change-impact report, the version-intelligence report, and the documentation report as a 14-day artifact, including hidden files.
 
 ## Measured change-impact report
 
