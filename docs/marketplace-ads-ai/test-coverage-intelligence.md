@@ -158,11 +158,11 @@ The runner `scripts/analyze-versions.mjs` reads the current manifest, CI workflo
 
 ## Documentation Intelligence Engine
 
-The Documentation Intelligence Engine indexes Markdown documents and checks repository-local inline links to files and heading fragments. It reports broken paths and missing headings with the source document and target, while treating external links and deliberate template links separately.
+The Documentation Intelligence Engine indexes Markdown documents and checks repository-local links to files and heading fragments. It reports broken paths and missing headings with the source document and target, while treating external links and deliberate template links separately.
 
 The report measures link integrity only. It does not decide whether a document is complete, accurate, or current, and it does not rewrite files. Findings are review prompts rather than release gates.
 
-The runner `scripts/analyze-documentation.mjs` scans tracked project Markdown and writes `test-results/documentation-report.json`. `pnpm docs` runs the analysis in `pnpm check`; the existing CI artifact upload makes the report available alongside the other engineering reports.
+The runner `scripts/analyze-documentation.mjs` scans tracked project Markdown and writes `test-results/documentation-report.json`. `pnpm analyze-docs` runs the analysis in `pnpm check`; the existing CI artifact upload makes the report available alongside the other engineering reports.
 
 ## Change Impact Intelligence Engine
 
@@ -191,7 +191,7 @@ The implementation is on the feature branch; the Pull Request remains a draft an
 - `src/version-intelligence.ts` compares configured and observed runtime/tool versions and direct dependency declarations; historical resolved versions without evidence are reported as incomparable.
 - `scripts/analyze-versions.mjs` reads the current CI pins, Node.js/pnpm runtime, and dependency inventory, compares base and current manifests/workflow pins, and writes `test-results/version-intelligence-report.json`; `pnpm versions` runs as part of `pnpm check`.
 - `src/documentation-intelligence.ts` inventories Markdown links and validates local file targets and heading fragments, keeping external and placeholder links distinct.
-- `scripts/analyze-documentation.mjs` scans repository Markdown and writes `test-results/documentation-report.json`; `pnpm docs` runs it as part of `pnpm check`.
+- `scripts/analyze-documentation.mjs` scans repository Markdown and writes `test-results/documentation-report.json`; `pnpm analyze-docs` runs it as part of `pnpm check`.
 - CI uploads coverage, raw JSON, the test-intelligence summary, the code-quality report, the dependency report, the change-impact report, the version-intelligence report, and the documentation report as a 14-day artifact, including hidden files.
 
 ## Measured change-impact report
