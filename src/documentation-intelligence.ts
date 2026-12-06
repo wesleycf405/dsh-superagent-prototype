@@ -68,8 +68,10 @@ function stripCode(text: string): string {
   const lines = text.split(/\r?\n/).map(line => {
     const marker = line.match(/^\s{0,3}(\x60{3,}|~{3,})/)
     if (marker) {
-      if (!fence) fence = marker[1][0]
-      else if (fence === marker[1][0]) fence = ''
+      const markerValue = marker[1] ?? ''
+      const markerType = markerValue.charAt(0)
+      if (markerType && !fence) fence = markerType
+      else if (markerType && fence === markerType) fence = ''
       return ''
     }
     return fence ? '' : line
@@ -84,8 +86,11 @@ function markdownLinks(text: string): Array<{ text: string; target: string }> {
   const pattern = /!?\[([^\]]*)\]\((<[^>\n]+>|[^)\s]+)(?:\s+["'][^"'\n]*["'])?\)/g
   let match: RegExpExecArray | null
   while ((match = pattern.exec(stripCode(text))) !== null) {
-    const raw = match[2]
-    links.push({ text: match[1], target: raw.startsWith('<') && raw.endsWith('>') ? raw.slice(1, -1) : raw })
+    const raw = match[2] ?? ''
+    links.push({
+      text: match[1] ?? '',
+      target: raw.startsWith('<') && raw.endsWith('>') ? raw.slice(1, -1) : raw,
+    })
   }
   return links
 }
@@ -117,14 +122,19 @@ function anchorsFor(content: string): Set<string> {
     result.add(index ? base + '-' + index : base)
   }
   for (let i = 0; i < lines.length; i += 1) {
-    const heading = lines[i].match(/^\s{0,3}(?:>\s*){0,3}#{1,6}\s+(.+?)\s*#*\s*$/)
-    if (heading) addHeading(heading[1])
-    const setext = lines[i].match(/^\s{0,3}(?:>\s*){0,3}(=+|-+)\s*$/)
-    if (setext && i > 0 && lines[i - 1].trim()) addHeading(lines[i - 1].replace(/^\s{0,3}>\s*/, ''))
+    const line = lines[i] ?? ''
+    const heading = line.match(/^\s{0,3}(?:>\s*){0,3}#{1,6}\s+(.+?)\s*#*\s*$/)
+    if (heading?.[1]) addHeading(heading[1])
+    const setext = line.match(/^\s{0,3}(?:>\s*){0,3}(=+|-+)\s*$/)
+    const previous = i > 0 ? lines[i - 1] ?? '' : ''
+    if (setext && previous.trim()) addHeading(previous.replace(/^\s{0,3}>\s*/, ''))
   }
   const ids = /<(?:a|[a-z][a-z0-9-]*)\b[^>]*\b(?:id|name)=["']([^"']+)["'][^>]*>/gi
   let match: RegExpExecArray | null
-  while ((match = ids.exec(stripCode(content))) !== null) result.add(match[1].toLowerCase())
+  while ((match = ids.exec(stripCode(content))) !== null) {
+    const id = match[1]
+    if (id) result.add(id.toLowerCase())
+  }
   return result
 }
 
