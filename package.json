@@ -48,13 +48,14 @@
     "build": "tsdown",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "pnpm typecheck && pnpm test:coverage && pnpm code-quality && pnpm dependencies && pnpm change-impact && pnpm versions && pnpm analyze-docs && pnpm build",
+    "check": "pnpm typecheck && pnpm test:coverage && pnpm code-quality && pnpm dependencies && pnpm change-impact && pnpm versions && pnpm analyze-docs && pnpm analyze-operations && pnpm build",
     "test:coverage": "node scripts/run-tests-with-intelligence.mjs",
     "code-quality": "node scripts/analyze-code-quality.mjs",
     "dependencies": "node scripts/analyze-dependencies.mjs",
     "change-impact": "node scripts/analyze-change-impact.mjs",
     "versions": "node scripts/analyze-versions.mjs",
-    "analyze-docs": "node scripts/analyze-documentation.mjs"
+    "analyze-docs": "node scripts/analyze-documentation.mjs",
+    "analyze-operations": "node scripts/analyze-operations.mjs"
   },
   "engines": {
     "node": "^22.19.0 || >=24.0.0",

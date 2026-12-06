@@ -164,6 +164,14 @@ The report measures link integrity only. It does not decide whether a document i
 
 The runner `scripts/analyze-documentation.mjs` scans tracked project Markdown and writes `test-results/documentation-report.json`. `pnpm analyze-docs` runs the analysis in `pnpm check`; the existing CI artifact upload makes the report available alongside the other engineering reports.
 
+## AI Operations Intelligence Center
+
+The Operations Intelligence Center combines the current CI run's coverage, test, code-quality, dependency, change-impact, version, and documentation reports into one health summary. Each collector is listed with its status, report path, revision metadata when available, and a small set of useful metrics.
+
+The center marks missing, incomplete, or unsuccessful collection as attention required. Analyzer findings and quality scores remain review signals and do not become release decisions. Revision metadata from different tools is kept separate because a pull request run can analyze the PR head while CI itself executes a merge revision.
+
+A trend is shown as unavailable until an earlier operations report is supplied. The runner `scripts/analyze-operations.mjs` writes `test-results/operations-intelligence-report.json`, and `pnpm analyze-operations` adds the summary to `pnpm check` and the existing CI artifact.
+
 ## Change Impact Intelligence Engine
 
 The Change Impact Intelligence Engine compares two Git revisions, follows a reverse graph of statically resolved TypeScript/JavaScript imports, and reports source files, modules, and test files affected by the changed paths. It ranks changed files using line-count change, dependent-file count, measured line/branch coverage, and explicitly configured critical paths.
@@ -192,7 +200,9 @@ The implementation is on the feature branch; the Pull Request remains a draft an
 - `scripts/analyze-versions.mjs` reads the current CI pins, Node.js/pnpm runtime, and dependency inventory, compares base and current manifests/workflow pins, and writes `test-results/version-intelligence-report.json`; `pnpm versions` runs as part of `pnpm check`.
 - `src/documentation-intelligence.ts` inventories Markdown links and validates local file targets and heading fragments, keeping external and placeholder links distinct.
 - `scripts/analyze-documentation.mjs` scans repository Markdown and writes `test-results/documentation-report.json`; `pnpm analyze-docs` runs it as part of `pnpm check`.
-- CI uploads coverage, raw JSON, the test-intelligence summary, the code-quality report, the dependency report, the change-impact report, the version-intelligence report, and the documentation report as a 14-day artifact, including hidden files.
+- `src/operations-intelligence.ts` aggregates report health, revision metadata, and selected metrics from all seven CI report families; historical trend comparison remains unavailable until a prior snapshot is supplied.
+- `scripts/analyze-operations.mjs` writes `test-results/operations-intelligence-report.json` and runs as `pnpm analyze-operations` before the build.
+- CI uploads coverage, raw JSON, the test-intelligence summary, the code-quality report, the dependency report, the change-impact report, the version-intelligence report, the documentation report, and the Operations Intelligence summary as a 14-day artifact, including hidden files.
 
 ## Measured change-impact report
 
